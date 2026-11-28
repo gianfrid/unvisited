@@ -5061,7 +5061,7 @@ void main() {
 
       await model.startRecording(source: source, permissionGate: false);
       // A brisk two-digit number is about the widest the segment gets;
-      // pill = 48 + segment + 48 must still fit a 360 px surface. Two
+      // pill = 56 + segment + 56 must still fit a 360 px surface. Two
       // fixes: the speed fuses between them.
       fakeFix(source, 0, lat: 52.5200, heading: 0, speed: 25.0);
       fakeFix(

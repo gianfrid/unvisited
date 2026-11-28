@@ -3,9 +3,9 @@
 /// recorder — beveled keycaps that sink and *latch* while their function
 /// is engaged (REC down + LED blinking while recording, LED steady and
 /// PAUSE down while paused, PLAY down while a replay runs). The footprint
-/// each key occupies is exactly a [HeaderAction]'s (width × 56), so the
-/// two styles swap without touching any layout; behavior, tooltips and
-/// captions are the action's own, unchanged.
+/// each key occupies is exactly a [HeaderAction]'s (width ×
+/// kToolbarHeight), so the two styles swap without touching any layout;
+/// behavior, tooltips and captions are the action's own, unchanged.
 ///
 /// Everything is drawn with [BoxDecoration]s and one [AnimationController]
 /// — no new packages. The keys float directly on the map — no panel
@@ -135,7 +135,7 @@ class CassetteKey extends StatefulWidget {
     required this.label,
     required this.tooltip,
     this.onTap,
-    this.width = 48,
+    this.width = 56,
     this.iconSize = 20,
     this.latched = false,
     this.rec = false,
@@ -151,7 +151,7 @@ class CassetteKey extends StatefulWidget {
   /// Null disables the key (same contract as [HeaderAction]).
   final VoidCallback? onTap;
 
-  /// Cell width; the edge clusters pass the wider one (56) so the
+  /// Cell width; the edge clusters pass the wider one (68) so the
   /// caption clears the deck's rounded border.
   final double width;
 
