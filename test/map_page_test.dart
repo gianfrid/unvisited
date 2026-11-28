@@ -159,8 +159,8 @@ void main() {
     // The slot turns into the pause and Stop rides above it the whole
     // session; the pause button wears the blinking REC light — the red
     // dot lives on the key (like in the cassette style), not on the
-    // chip — and the chip carries the elapsed time alone, the meters
-    // walked (the engine's haversine sum) staying in the expanded panel.
+    // chip — and the chip carries the elapsed time and the meters
+    // walked (the engine's haversine sum).
     expect(find.byIcon(Icons.stop), findsOneWidget);
     expect(find.byIcon(Icons.fiber_manual_record), findsNothing);
     final recLed = find.descendant(
@@ -176,7 +176,9 @@ void main() {
       CassetteLed.blink,
       reason: 'the REC light blinks while recording',
     );
-    expect(find.text('11 m'), findsNothing);
+    // The chip carries the elapsed time and the meters walked (the
+    // engine's haversine sum); the panel adds the rest when expanded.
+    expect(find.text('11 m'), findsOneWidget);
     expect(find.text('00:01'), findsOneWidget);
 
     // The stop's import runs behind a real-file read that FakeAsync's
@@ -630,11 +632,11 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Collapsed: the chip alone — the elapsed time only, no panel; the
-    // distance is not replicated onto the chip.
+    // Collapsed: the chip alone — elapsed time and distance on it, no
+    // panel yet.
     expect(find.byKey(const ValueKey('stats-panel')), findsNothing);
     expect(find.text('00:02'), findsOneWidget);
-    expect(find.text('22 m'), findsNothing);
+    expect(find.text('22 m'), findsOneWidget);
 
     // The tap rides the chip's InkWell.
     await tester.tap(find.byKey(const ValueKey('recording-chip')));
@@ -652,8 +654,8 @@ void main() {
     expect(find.text('Distance'), findsOneWidget);
     expect(
       find.text('22 m'),
-      findsOneWidget,
-      reason: 'the distance lives only in the panel, not on the chip',
+      findsNWidgets(2),
+      reason: 'the chip and the panel both read the distance',
     );
     expect(find.text('Elapsed'), findsOneWidget);
     // Chip, Elapsed and Moving all read 00:02 on this stream.
