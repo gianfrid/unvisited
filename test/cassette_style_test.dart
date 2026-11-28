@@ -158,6 +158,62 @@ void main() {
     );
   });
 
+  testWidgets(
+    'the recording speed readout sits in a recessed window in cassette style',
+    (tester) async {
+      final root = createRoot();
+      final cache = createCache();
+      final model = await createModel(root);
+      await model.setButtonStyle('cassette');
+      mockGeolocator(
+        tester,
+        permission: 3,
+        position: {'lat': 52.5200, 'lon': 13.4050},
+      );
+
+      await pumpMapPage(
+        tester,
+        model: model,
+        cache: cache,
+        locationSupported: true,
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final source = FakePositionSource();
+      await model.startRecording(source: source, permissionGate: false);
+      fakeFix(source, 52.5200, 42.0);
+      fakeFix(source, 52.5201, 43.0);
+      await tester.pump();
+      await tester.pump();
+
+      // Cassette: the segment floats in its own recessed window — the
+      // scrubber's groove fill with a drawn edge — above the map tiles.
+      final pod = find.byKey(const ValueKey('speed-pod'));
+      expect(pod, findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey('recording-speed')),
+          matching: pod,
+        ),
+        findsOneWidget,
+      );
+      final scheme = Theme.of(tester.element(pod)).colorScheme;
+      final decoration = tester.widget<Container>(pod).decoration! as BoxDecoration;
+      expect(decoration.color, CassetteScrubberTones.of(scheme).groove);
+      expect(decoration.border, isNotNull);
+
+      // Standard style: no pod — the flat toolbar's pill sits behind it.
+      await model.setButtonStyle('standard');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('speed-pod')), findsNothing);
+      expect(find.byKey(const ValueKey('recording-speed')), findsOneWidget);
+
+      model.stopRecording();
+      await tester.pump();
+    },
+  );
+
   testWidgets('Settings switches the button style to cassette', (tester) async {
     final model = await createModel();
 

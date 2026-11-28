@@ -268,6 +268,12 @@ class TopToolbar extends StatelessWidget {
 /// build time would freeze the number between page rebuilds — the
 /// 2026-11-19 marker lesson. A dash before the first fix and while
 /// paused (paused sessions are silent), the chip's convention.
+///
+/// The cassette style floats its toolbar keys bare on the map (no pill
+/// behind the row), so there the segment sits in its own recessed
+/// window — the scrubber's groove fill with a drawn edge (key
+/// `speed-pod`), an LCD-style readout between the deck keys; the
+/// standard style keeps the toolbar pill behind it.
 class RecordingSpeedSegment extends StatelessWidget {
   const RecordingSpeedSegment({super.key, required this.model});
 
@@ -276,7 +282,7 @@ class RecordingSpeedSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
+    final body = SizedBox(
       height: kToolbarHeight,
       child: ListenableBuilder(
         listenable: model.recordingLive,
@@ -312,6 +318,21 @@ class RecordingSpeedSegment extends StatelessWidget {
           );
         },
       ),
+    );
+    // The cassette style's bare toolbar row floats on the map tiles:
+    // give the readout its own recessed window there (the scrubber's
+    // groove tones, edge drawn, inset shadow). The flat style's pill
+    // already sits behind the segment.
+    if (model.buttonStyle != 'cassette') return body;
+    final tones = CassetteScrubberTones.of(scheme);
+    return Container(
+      key: const ValueKey('speed-pod'),
+      decoration: BoxDecoration(
+        color: tones.groove,
+        border: Border.all(color: tones.grooveBorder),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: body,
     );
   }
 }
