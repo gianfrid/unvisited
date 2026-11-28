@@ -27,7 +27,7 @@ Use `flutter`, not bare `dart`, for project commands (the `dart tool/*.dart` scr
 - Do NOT add `dart_osmpbf`: it pins `archive ^3.6.1`, conflicting with the app's `archive` v4 — the road build CLI's PBF reader is hand-written in `tool/` for this reason.
 - No hardcoded user-visible strings: every string comes from `lib/l10n/app_strings.dart` in every supported language (currently English and Italian), and untranslated strings fail the tests; model/state classes never build user-facing sentences.
 - Never hand-edit generated assets: fixtures via `dart tool/make_fixtures.dart`; icons by editing `assets/icon/icon.svg`, then `dart tool/make_icons.dart` (needs an external SVG renderer; never add a rasterizer to app dependencies).
-- Desktop Linux has no location plugin: the Record action is hidden there; recording is Android-only.
+- Desktop Linux has no location plugin: the Record action is hidden there unless the Settings "Debug recording" switch is on (debug sessions run from `SimulatedPositionSource`); production recording is Android-only.
 
 ## Workflow
 

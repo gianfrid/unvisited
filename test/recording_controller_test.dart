@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unvisited/recording/position_source.dart' show PositionFix;
 import 'package:unvisited/recording/recording_session.dart';
+import 'package:unvisited/recording/simulated_position_source.dart';
 import 'package:unvisited/storage/track_store.dart';
 import 'package:unvisited/ui/import_coordinator.dart';
 import 'package:unvisited/ui/recording_controller.dart';
@@ -176,6 +177,41 @@ void main() {
       await pumpEventQueue();
       expect(liveTicks, 2);
     });
+  });
+
+  group('simulated source (desktop debug recording)', () {
+    test(
+      'a session fed by SimulatedPositionSource finalizes into the catalog',
+      () async {
+        await controller.startRecording(
+          source: const SimulatedPositionSource(
+            startLat: 45.0,
+            startLon: 9.0,
+            speed: 40, // under the engine's 45 m/s absolute cap
+            interval: Duration(milliseconds: 20),
+          ),
+          permissionGate: false,
+        );
+        // ~35 ticks at 20 ms: 40 m/s * 20 ms = 0.8 m per tick, so the 12 m
+        // staging thinning admits several points.
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        await pumpEventQueue();
+        expect(controller.isRecording, isTrue);
+        expect(controller.recording!.liveSegments, isNotEmpty);
+
+        await controller.stopRecording(name: 'Desktop debug');
+
+        expect(controller.isRecording, isFalse);
+        expect(store.tracks, hasLength(1));
+        expect(store.tracks.single.name, 'Desktop debug');
+        expect(store.tracks.single.pointCount, greaterThanOrEqualTo(2));
+        // The staged copy is spent; the catalog owns the track now.
+        expect(
+          stagedDir().existsSync() ? stagedDir().listSync() : const [],
+          isEmpty,
+        );
+      },
+    );
   });
 
   group('discard', () {

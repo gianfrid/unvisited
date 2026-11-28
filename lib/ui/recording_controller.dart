@@ -55,10 +55,12 @@ class RecordingController {
   /// background), the engine consumes the Android source, and fixes
   /// stage into `<app root>/recording/<start timestamp>.gpx` as they
   /// arrive. Returns the staged file's name, or null when the
-  /// user declined (or no host plugin answers — widget tests run here);
-  /// desktop runs never get here, the Record action stays hidden where
-  /// the platform has no location support. Spec rule: desktop recording
-  /// is backlog, Linux ships no location source at all.
+  /// user declined (or no host plugin answers — widget tests run here).
+  /// Desktop runs reach this only through the Settings "Debug recording"
+  /// switch, which injects a simulated source with the gate below skipped
+  /// (`permissionGate: false`); otherwise the Record action stays hidden
+  /// where the platform has no location support — Linux ships no real
+  /// location source, only the debug simulation.
   Future<String?> startRecording(
       {PositionSource? source, bool permissionGate = true}) async {
     if (_recording != null) return null; // One at a time.

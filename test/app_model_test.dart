@@ -1082,6 +1082,22 @@ void main() {
     });
   });
 
+  group('debug recording', () {
+    test('defaults to off, toggles, and persists across a reload', () async {
+      expect(model.debugRecording, isFalse);
+
+      await model.setDebugRecording(true);
+      expect(model.debugRecording, isTrue);
+
+      final reloaded = AppModel(TrackStore(root));
+      await reloaded.load();
+      expect(reloaded.debugRecording, isTrue);
+
+      await reloaded.setDebugRecording(false);
+      expect(reloaded.debugRecording, isFalse);
+    });
+  });
+
   group('keep screen on', () {
     test('defaults to on', () {
       expect(model.keepScreenOn, isTrue);
