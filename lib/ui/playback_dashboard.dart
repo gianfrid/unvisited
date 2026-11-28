@@ -217,7 +217,7 @@ class PlaybackDashboardState extends State<PlaybackDashboard>
                                 ? strings.playbackReplay
                                 : strings.playbackPlay),
                       tooltip: tooltip,
-                      width: 56,
+                      width: 68,
                       latched: playing,
                       onTap: () {
                         if (playing) {
@@ -313,7 +313,7 @@ class PlaybackDashboardState extends State<PlaybackDashboard>
                       icon: const Icon(Icons.eject),
                       label: strings.playbackEject,
                       tooltip: strings.playbackClose,
-                      width: 56,
+                      width: 68,
                       onTap: () => widget.model.stopPlayback(),
                     )
                   else

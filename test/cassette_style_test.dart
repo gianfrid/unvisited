@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unvisited/recording/position_source.dart' show PositionFix;
 import 'package:unvisited/ui/cassette_key.dart';
+import 'package:unvisited/ui/map_actions.dart' show HeaderAction;
 import 'package:unvisited/ui/settings_sheet.dart' show SettingsSheet;
 
 import 'helpers.dart';
@@ -113,6 +114,48 @@ void main() {
     expect(find.byType(CassetteKey), findsNothing);
     // The flat record action, exactly as before the style existed.
     expect(find.byIcon(Icons.fiber_manual_record), findsOneWidget);
+  });
+
+  testWidgets('keys are wide enough for their captions in both styles', (
+    tester,
+  ) async {
+    final model = await createModel();
+    mockGeolocator(
+      tester,
+      permission: 3,
+      position: {'lat': 52.5200, 'lon': 13.4050},
+    );
+
+    await pumpMapPage(
+      tester,
+      model: model,
+      cache: createCache(),
+      locationSupported: true,
+    );
+    await tester.pump();
+    await tester.pump();
+
+    HeaderAction action(IconData icon) => tester.widget<HeaderAction>(
+      find
+          .ancestor(of: find.byIcon(icon), matching: find.byType(HeaderAction))
+          .first,
+    );
+
+    // Standard style: the toolbar keeps the compact keys, the edge
+    // clusters pass the wider ones so the captions fit.
+    expect(action(Icons.settings_outlined).width, 56);
+    expect(action(Icons.fiber_manual_record).width, 68);
+
+    // Cassette style: the deck keys ride the same footprints.
+    await model.setButtonStyle('cassette');
+    await tester.pump();
+    expect(
+      tester
+          .widgetList<CassetteKey>(find.byType(CassetteKey))
+          .map((k) => k.width)
+          .toSet(),
+      {56, 68},
+    );
   });
 
   testWidgets('Settings switches the button style to cassette', (tester) async {

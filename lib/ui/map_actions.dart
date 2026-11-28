@@ -87,7 +87,7 @@ class HeaderAction extends StatelessWidget {
     required this.label,
     required this.tooltip,
     this.onTap,
-    this.width = 48,
+    this.width = 56,
     this.iconSize = 20,
     this.cassette = false,
     this.latched = false,
@@ -102,8 +102,8 @@ class HeaderAction extends StatelessWidget {
   /// Null disables the action (see the Fit button on an empty map).
   final VoidCallback? onTap;
 
-  /// Cell width; the edge clusters pass a wider one so the caption clears
-  /// the pill's rounded border (the toolbar keeps the compact 48).
+  /// Cell width; the edge clusters pass a wider one (68) so the caption
+  /// clears the pill's rounded border (the toolbar keeps the compact 56).
   final double width;
 
   /// Icon size; the edge clusters pass a bigger one for handlebar taps.
