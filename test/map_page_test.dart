@@ -186,6 +186,64 @@ void main() {
     expect(model.recording, isNotNull);
   });
 
+  testWidgets(
+    'desktop debug recording: the switch reveals the cluster and Record starts a simulated session',
+    (tester) async {
+      final root = createRoot();
+      final cache = createCache();
+      final model = await createModel(root);
+
+      // No location plugin on this page: without the switch the cluster
+      // stays hidden (a record button there would be dead).
+      await pumpMapPage(
+        tester,
+        model: model,
+        cache: cache,
+        locationSupported: false,
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('record-cluster')), findsNothing);
+
+      await model.setDebugRecording(true);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('record-cluster')), findsOneWidget);
+      expect(find.byTooltip('Record'), findsOneWidget);
+      // No camera action on a plugin-less platform, even in debug mode.
+      expect(find.byTooltip('Take a photo here'), findsNothing);
+
+      // Record starts a session from the simulated source — no permission
+      // gate exists to decline on a plugin-less platform.
+      await tester.tap(find.byTooltip('Record'));
+      await tester.pump();
+      expect(model.isRecording, isTrue);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      expect(find.byTooltip('Stop'), findsOneWidget);
+
+      // Simulated fixes flow at 1 Hz; 6.5 s of fake time stages more than
+      // one point into the live trace (the 12 m / 5 s thinning).
+      for (var i = 0; i < 13; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      final staged = model.recording!.liveSegments.expand((s) => s).toList();
+      expect(staged.length, greaterThanOrEqualTo(2));
+
+      // Stop asks the track's name; Save finalizes (the import's file IO
+      // never settles in FakeAsync — the stop-through-catalog chain is
+      // covered at model level in recording_controller_test).
+      await tester.tap(find.byTooltip('Stop'));
+      await tester.pump();
+      expect(find.text('Stop recording'), findsOneWidget);
+      expect(find.text('Track name'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pump();
+      expect(model.isRecording, isFalse);
+      // Flush the simulated source's in-flight interval timer now that
+      // the session's subscription is cancelled.
+      await tester.pump(const Duration(seconds: 2));
+    },
+  );
+
   testWidgets('record mode trims the header and shows the speed readout', (
     tester,
   ) async {

@@ -267,6 +267,7 @@ class AppSettings {
     this.mapRotation = 'north',
     this.keepScreenOn = true,
     this.debugLogging = false,
+    this.debugRecording = false,
     this.showUnvisitedRoads = true,
     this.photos = true,
     this.roadsFile,
@@ -319,6 +320,12 @@ class AppSettings {
   /// logging", default off). While off, logging calls are no-ops.
   final bool debugLogging;
 
+  /// Whether desktop debug recording is on (Settings -> "Debug
+  /// recording", default off): on a platform without a location plugin
+  /// the Record action is then shown and sessions run from a simulated
+  /// position source. Meaningless where a real GPS exists.
+  final bool debugRecording;
+
   /// Whether the unvisited-roads presentation draws (Settings ->
   /// "Show unvisited roads", default on): the glow overlay and the
   /// coverage chip. While off the whole coverage pass is skipped — no
@@ -365,6 +372,7 @@ class AppSettings {
     mapRotation: _migrateMapRotation(m['mapRotation'] as String?),
     keepScreenOn: (m['keepScreenOn'] as bool?) ?? true,
     debugLogging: (m['debugLogging'] as bool?) ?? false,
+    debugRecording: (m['debugRecording'] as bool?) ?? false,
     showUnvisitedRoads: (m['showUnvisitedRoads'] as bool?) ?? true,
     photos: (m['photos'] as bool?) ?? true,
     roadsFile: m['roadsFile'] as String?,
@@ -385,6 +393,7 @@ class AppSettings {
     String? mapRotation,
     bool? keepScreenOn,
     bool? debugLogging,
+    bool? debugRecording,
     bool? showUnvisitedRoads,
     bool? photos,
     String? roadsFile,
@@ -402,6 +411,7 @@ class AppSettings {
     mapRotation: mapRotation ?? this.mapRotation,
     keepScreenOn: keepScreenOn ?? this.keepScreenOn,
     debugLogging: debugLogging ?? this.debugLogging,
+    debugRecording: debugRecording ?? this.debugRecording,
     showUnvisitedRoads: showUnvisitedRoads ?? this.showUnvisitedRoads,
     photos: photos ?? this.photos,
     roadsFile: clearRoadsFile ? null : roadsFile ?? this.roadsFile,
@@ -420,6 +430,7 @@ class AppSettings {
     'mapRotation': mapRotation,
     'keepScreenOn': keepScreenOn,
     'debugLogging': debugLogging,
+    'debugRecording': debugRecording,
     'showUnvisitedRoads': showUnvisitedRoads,
     'photos': photos,
     'recordingTint': recordingTint,
@@ -501,6 +512,11 @@ class TrackStore {
   String get mapRotation => _settings.mapRotation;
   bool get keepScreenOn => _settings.keepScreenOn;
   bool get debugLogging => _settings.debugLogging;
+
+  /// Whether desktop debug recording is on (default off): where the
+  /// platform has no location plugin, the Record action then runs from a
+  /// simulated position source (see `SimulatedPositionSource`).
+  bool get debugRecording => _settings.debugRecording;
 
   /// Whether the glowing unvisited-roads overlay draws (default on).
   bool get showUnvisitedRoads => _settings.showUnvisitedRoads;
@@ -603,6 +619,10 @@ class TrackStore {
   /// Saves whether the in-app debug log accumulates (default off).
   Future<void> saveDebugLogging(bool on) async =>
       _apply(_settings.copyWith(debugLogging: on));
+
+  /// Saves whether desktop debug recording is on (default off).
+  Future<void> saveDebugRecording(bool on) async =>
+      _apply(_settings.copyWith(debugRecording: on));
 
   /// Saves whether the glowing unvisited-roads overlay draws (default
   /// on); the coverage chip is not affected.

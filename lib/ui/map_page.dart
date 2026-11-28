@@ -14,6 +14,7 @@ import '../l10n/app_strings.dart';
 import '../playback/track_playback.dart';
 import '../storage/track_store.dart' show StoredPhoto;
 import '../recording/recording_session.dart';
+import '../recording/simulated_position_source.dart';
 import '../tile_source.dart';
 import 'app_model.dart';
 import 'fog_of_war.dart';
@@ -234,6 +235,14 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// come (GPS off, no plugin) it stays false and Record stays hidden
   /// instead of sitting there as a dead button.
   bool _gpsWorking = false;
+
+  /// Whether desktop debug recording is active: this platform has no
+  /// location plugin and the Settings "Debug recording" switch is on.
+  /// Then the record cluster shows without a real fix and sessions run
+  /// from a simulated position source (see RecordCluster's
+  /// `debugSourceFactory`).
+  bool get _debugRecording =>
+      !widget.locationSupported && widget.model.debugRecording;
 
   /// How long the page waits before another silent fix attempt while
   /// [_gpsWorking] is still false: GPS may have been off or cold at
@@ -2116,10 +2125,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           // vertically centered in the same band as the pill — an exact
           // mirror of it, not anchored differently. Big labeled buttons
           // away from the other controls, sized for a handlebar mount.
-          // Only where the platform has a location plugin: a record button
-          // on a GPS-less platform would be a dead button (its slot also
-          // stays hidden until a real fix arrived, see `RecordCluster`).
-          if (widget.locationSupported && widget.model.playback == null)
+          // Where the platform has a location plugin, or debug recording
+          // is switched on there (desktop debugging with a simulated
+          // source): a record button on a GPS-less platform would be a dead
+          // button (its slot also stays hidden until a real fix arrived,
+          // see `RecordCluster`).
+          if ((widget.locationSupported || _debugRecording) &&
+              widget.model.playback == null)
             Positioned(
               top: 0,
               bottom: 0,
@@ -2134,11 +2146,28 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   child: RecordCluster(
                     model: widget.model,
                     gpsWorking: _gpsWorking,
+                    debugRecording: _debugRecording,
+                    // Desktop debug sessions record from a simulated source
+                    // starting at the current map center, so the follow
+                    // camera and the staged track begin where the user is
+                    // looking.
+                    debugSourceFactory: _debugRecording
+                        ? () => SimulatedPositionSource(
+                              startLat:
+                                  _mapController.camera.center.latitude,
+                              startLon:
+                                  _mapController.camera.center.longitude,
+                            )
+                        : null,
                     // The camera press is offered only with a position to
                     // tag the photo with and the photos feature on; on a
                     // replay-less map without a fix there is nothing to
                     // tag, so the button stays off rather than failing.
-                    onTakePhoto: (_photoPosition != null &&
+                    // Desktop never offers it either: the photo capture
+                    // source is unsupported where there is no location
+                    // plugin.
+                    onTakePhoto: (widget.locationSupported &&
+                            _photoPosition != null &&
                             widget.model.photosEnabled)
                         ? _takePhoto
                         : null,

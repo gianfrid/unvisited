@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../l10n/app_strings.dart';
+import '../recording/position_source.dart' show PositionSource;
 import '../recording/recording_session.dart';
 import 'app_model.dart';
 import 'cassette_key.dart';
@@ -227,10 +228,13 @@ class MapControlPill extends StatelessWidget {
 /// The record slot only shows once a session could actually start: the
 /// page passes [gpsWorking] (a real fix arrived via its silent poll or a
 /// locate) — a record button on a GPS-less platform would be a dead
-/// button. While a session runs the slot holds Pause; once paused it
-/// reads Resume and a Stop action appears before it, asking the track's
-/// name before it finalizes (discarding from the same dialog is
-/// two-step, confirmed).
+/// button. The exception is desktop debug recording ([debugRecording]):
+/// there the platform has no location plugin at all, but the Settings
+/// switch opts into sessions from a simulated source
+/// ([debugSourceFactory]), so the slot shows without a fix. While a
+/// session runs the slot holds Pause; once paused it reads Resume and a
+/// Stop action appears before it, asking the track's name before it
+/// finalizes (discarding from the same dialog is two-step, confirmed).
 ///
 /// The camera action rides the same gate: with no fix there is nothing to
 /// tag a photo with, so the button would be a dead one. It stays while a
@@ -241,6 +245,8 @@ class RecordCluster extends StatefulWidget {
     super.key,
     required this.model,
     required this.gpsWorking,
+    this.debugRecording = false,
+    this.debugSourceFactory,
     this.onTakePhoto,
   });
 
@@ -248,6 +254,17 @@ class RecordCluster extends StatefulWidget {
 
   /// True once a real position fix has arrived on this device.
   final bool gpsWorking;
+
+  /// True when desktop debug recording is active (no location plugin on
+  /// this platform + the Settings switch on): the record slot shows
+  /// without a real fix and sessions record from [debugSourceFactory].
+  final bool debugRecording;
+
+  /// Builds the simulated position source a debug session records from.
+  /// Null where the platform has a real location source (or the switch is
+  /// off) — then the session uses the platform source and runs the
+  /// permission gate.
+  final PositionSource Function()? debugSourceFactory;
 
   /// The camera action; null hides the button (a platform without a
   /// camera path, or no fix to tag a photo with).
@@ -271,7 +288,14 @@ class RecordClusterState extends State<RecordCluster> {
       _notificationsAsked = true;
       unawaited(widget.model.requestPostNotifications());
     }
-    final staged = await widget.model.startRecording();
+    // Desktop debug recording injects the simulated source and skips the
+    // geolocator permission gate (there is no plugin to ask); everywhere
+    // else the gate runs and the platform's own source is used.
+    final factory = widget.debugSourceFactory;
+    final staged = await widget.model.startRecording(
+      source: factory?.call(),
+      permissionGate: factory == null,
+    );
     if (!mounted || staged != null) return;
     showMapToast(context, strings.recordDeclined);
   }
@@ -388,7 +412,7 @@ class RecordClusterState extends State<RecordCluster> {
           iconSize: 24,
           cassette: cassette,
         ),
-      if (widget.gpsWorking || recording)
+      if (widget.gpsWorking || widget.debugRecording || recording)
         // The one record slot (either style): REC raised while idle,
         // then Pause/Resume through the session. While the session runs
         // the key wears the REC light in both styles — blinking while

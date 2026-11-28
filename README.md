@@ -30,6 +30,7 @@ lib/
 ├── recording/               # active-recording engine (Android), pure Dart
 │   ├── position_source.dart #   the platform seam geolocator plugs into
 │   ├── android_position_source.dart   # geolocator implementation
+│   ├── simulated_position_source.dart # debug source for desktop (Settings switch)
 │   ├── recording_session.dart  # state machine, filters, distance/speed stats
 │   └── staging_gpx.dart     # incremental GPX writer + crash salvage
 ├── road/                    # offline road matching (side-loaded region files)
@@ -102,7 +103,7 @@ On Android you get everything the desktop has, plus:
 
 - **Folder import via SAF** — pick any folder (e.g. a watch mounted over USB-OTG); every supported file below it is imported.
 - **Share intents** — share a track from OpenTracks, a file manager, etc. directly into Unvisited.
-- **Recording** — a Record action starts a foreground-service GPS session and a live dashboard (speed, distance, duration/moving time; follow-camera, screen-on latch), staged as a GPX that finalizes into the same catalog as any import, under the name the stop dialog proposes (a date-time timestamp, editable). The map stays **north-up by default** while recording, and the control pill's rotation button (North up / Course up) enables the course-up follow-camera. A killed session is salvaged as a partial track at next start; a tilt/3D map view is excluded (backlog, pending flutter_map pitch support). Desktop cannot record — desktop Linux has no location plugin — so the action is hidden there (desktop recording is backlog). Altitude is shown in meters above sea level (MSL) wherever the device provides it (Android N+ with NMEA); on other devices it is the raw WGS84 ellipsoidal GPS height, which can differ from MSL by tens of meters (the geoid undulation). Imported watch/Strava tracks are MSL.
+- **Recording** — a Record action starts a foreground-service GPS session and a live dashboard (speed, distance, duration/moving time; follow-camera, screen-on latch), staged as a GPX that finalizes into the same catalog as any import, under the name the stop dialog proposes (a date-time timestamp, editable). The map stays **north-up by default** while recording, and the control pill's rotation button (North up / Course up) enables the course-up follow-camera. A killed session is salvaged as a partial track at next start; a tilt/3D map view is excluded (backlog, pending flutter_map pitch support). Desktop cannot record from GPS — desktop Linux has no location plugin — so the action is hidden there, unless the Settings "Debug recording" switch is on: then Record runs from a simulated position (a constant-speed circle around the map center), which is a development aid for exercising the whole recording pipeline without a device. Altitude is shown in meters above sea level (MSL) wherever the device provides it (Android N+ with NMEA); on other devices it is the raw WGS84 ellipsoidal GPS height, which can differ from MSL by tens of meters (the geoid undulation). Imported watch/Strava tracks are MSL.
 
 Build an APK:
 

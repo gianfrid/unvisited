@@ -384,6 +384,25 @@ class SettingsSheet extends StatelessWidget {
                       vertical: 0,
                     ),
                   ),
+                  // Debug recording: a desktop-Linux dev aid — the platform
+                  // has no location plugin, so with this on the Record
+                  // action shows and sessions run from a simulated position
+                  // source. Linux-only row: where a real GPS exists (Android)
+                  // recording needs no simulation.
+                  if (Platform.isLinux)
+                    ListTile(
+                      dense: true,
+                      title: Text(strings.debugRecording),
+                      subtitle: Text(strings.debugRecordingSubtitle),
+                      trailing: Switch(
+                        value: model.debugRecording,
+                        onChanged: (on) => model.setDebugRecording(on),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 0,
+                      ),
+                    ),
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.bug_report_outlined),

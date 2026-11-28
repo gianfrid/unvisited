@@ -683,6 +683,19 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether desktop debug recording is on (Settings -> "Debug
+  /// recording", default off): where the platform has no location plugin,
+  /// the Record action is then shown and sessions run from a simulated
+  /// position source.
+  bool get debugRecording => store.debugRecording;
+
+  /// Saves the debug-recording switch; the map rebuilds via the usual
+  /// notification and the record cluster appears/disappears with it.
+  Future<void> setDebugRecording(bool on) async {
+    await store.saveDebugRecording(on);
+    notifyListeners();
+  }
+
   /// Saves the exploration overlay tint; the map repaints via the usual
   /// notification.
   Future<void> setTrackTint(String key) async {
