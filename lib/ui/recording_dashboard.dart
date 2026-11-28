@@ -28,7 +28,9 @@ export 'follow_camera.dart' show nearestEquivalentRotation;
 /// The recording dashboard: everything a running session shows. Extracted
 /// from `map_page.dart`'s state (which keeps the map, the fog overlay, the
 /// locate/record buttons and the fits): the HUD chip with its per-fix
-/// duration and distance in one row, and the expandable stats panel — a
+/// elapsed time (the distance and the other stats live only in the
+/// expandable panel, so nothing is shown twice), and the expandable
+/// stats panel — a
 /// child of the page's bottom stack — the screen latch, and the
 /// follow-camera wiring that rides the session's fixes
 /// (the [FollowCamera] module itself is shared with track playback; see
@@ -392,11 +394,14 @@ class RecordingDashboardState extends State<RecordingDashboard>
 
   /// The dashboard's part: the HUD chip and the expandable stats panel,
   /// as one child of the page's bottom column (under the selection bar and
-  /// the action stack — see `MapPage`). One row without the headline
-  /// speed (it lives in the top bar), so the column stays short enough
-  /// for the follow-camera to keep the marker above it.
+  /// the action stack — see `MapPage`). The chip is one short row — the
+  /// elapsed time and the expand chevron — so the column stays short
+  /// enough for the follow-camera to keep the marker above it; the
+  /// distance and the other live numbers live only in the expanded panel
+  /// (no readout replicated between chip and panel), and the recording's
+  /// red dot rides the record cluster's key, not the chip (see
+  /// `map_controls.dart`). The headline speed lives in the top bar.
   Widget _dashboard(RecordingSession session, AppStrings strings) {
-    final meters = session.distanceMeters;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(
@@ -421,23 +426,10 @@ class RecordingDashboardState extends State<RecordingDashboard>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.fiber_manual_record,
-                      size: 12,
-                      color: Colors.redAccent,
-                    ),
-                    const SizedBox(width: 8),
                     Text(
                       formatDuration(session.elapsed),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    if (meters > 0) ...[
-                      const SizedBox(width: 12),
-                      Text(
-                        formatDistance(meters),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
                     const SizedBox(width: 10),
                     Icon(
                       _panelOpen ? Icons.expand_less : Icons.expand_more,

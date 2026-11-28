@@ -390,10 +390,12 @@ class RecordClusterState extends State<RecordCluster> {
         ),
       if (widget.gpsWorking || recording)
         // The one record slot (either style): REC raised while idle,
-        // then Pause/Resume through the session. In the cassette style
-        // it carries the deck's clues: the cap stays latched down for
-        // the whole session — LED blinking while recording, steady
-        // while paused — and the glyph is the red REC only while idle.
+        // then Pause/Resume through the session. While the session runs
+        // the key wears the REC light in both styles — blinking while
+        // recording, steady while paused — so the pause button itself
+        // carries the recording dot; in the cassette style the cap also
+        // stays latched down and the glyph is the red REC only while
+        // idle.
         HeaderAction(
           icon: Icon(
             recording

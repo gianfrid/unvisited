@@ -173,44 +173,11 @@ class CassetteKey extends StatefulWidget {
   CassetteKeyState createState() => CassetteKeyState();
 }
 
-class CassetteKeyState extends State<CassetteKey>
-    with SingleTickerProviderStateMixin {
-  /// The blink: a 1 s loop, on for the first half — the step blink of a
-  /// deck's REC light. Only runs while the mode is [CassetteLed.blink].
-  late final AnimationController _blink = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 1),
-  );
-
+class CassetteKeyState extends State<CassetteKey> {
   /// The momentary press: an unlatched key sinks a notch while the
   /// finger is down, so a tap feels mechanical even when it does not
   /// latch.
   bool _pressed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.led == CassetteLed.blink) _blink.repeat();
-  }
-
-  @override
-  void didUpdateWidget(CassetteKey oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.led == oldWidget.led) return;
-    if (widget.led == CassetteLed.blink) {
-      _blink.repeat();
-    } else {
-      _blink
-        ..stop()
-        ..value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _blink.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -282,8 +249,8 @@ class CassetteKeyState extends State<CassetteKey>
                     Positioned(
                       top: 5,
                       right: 5,
-                      child: _RecLight(
-                        controller: _blink,
+                      child: RecLed(
+                        key: const ValueKey('rec-led'),
                         mode: widget.led,
                         color: tones.led,
                       ),
@@ -300,24 +267,60 @@ class CassetteKeyState extends State<CassetteKey>
 
 /// The REC indicator dot: a dark lens while off, lit with a soft glow
 /// while steady, blinking while recording (the first half of the 1 s
-/// loop lit, the second dark — a step blink, no fade).
-class _RecLight extends StatelessWidget {
-  const _RecLight({
-    required this.controller,
-    required this.mode,
-    required this.color,
-  });
+/// loop lit, the second dark — a step blink, no fade). Shared by the
+/// cassette key and the flat action (the record cluster's Pause/Resume
+/// button wears it too, so both button styles show the recording light
+/// on the key itself); it owns its blink controller, so callers only
+/// pass the mode.
+class RecLed extends StatefulWidget {
+  const RecLed({super.key, required this.mode, required this.color});
 
-  final AnimationController controller;
   final CassetteLed mode;
   final Color color;
 
   @override
+  RecLedState createState() => RecLedState();
+}
+
+class RecLedState extends State<RecLed> with SingleTickerProviderStateMixin {
+  /// The blink: a 1 s loop, on for the first half — the step blink of a
+  /// deck's REC light. Only runs while the mode is [CassetteLed.blink].
+  late final AnimationController _blink = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.mode == CassetteLed.blink) _blink.repeat();
+  }
+
+  @override
+  void didUpdateWidget(RecLed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.mode == oldWidget.mode) return;
+    if (widget.mode == CassetteLed.blink) {
+      _blink.repeat();
+    } else {
+      _blink
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _blink.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (mode == CassetteLed.steady) return _dot(lit: true);
+    if (widget.mode == CassetteLed.steady) return _dot(lit: true);
     return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) => _dot(lit: controller.value < 0.5),
+      animation: _blink,
+      builder: (context, _) => _dot(lit: _blink.value < 0.5),
     );
   }
 
@@ -326,9 +329,14 @@ class _RecLight extends StatelessWidget {
     height: 7,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: lit ? color : color.withValues(alpha: 0.2),
+      color: lit ? widget.color : widget.color.withValues(alpha: 0.2),
       boxShadow: lit
-          ? [BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 4)]
+          ? [
+              BoxShadow(
+                color: widget.color.withValues(alpha: 0.6),
+                blurRadius: 4,
+              ),
+            ]
           : const [],
     ),
   );

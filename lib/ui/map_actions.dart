@@ -111,8 +111,9 @@ class HeaderAction extends StatelessWidget {
 
   /// True while the model's button style is cassette: the action renders
   /// as a cassette-deck transport key (see cassette_key.dart) instead of
-  /// the flat action. The extra state below drives the deck's visual
-  /// clues and is ignored by the flat style.
+  /// the flat action. [latched] and [rec] drive the deck key's clues and
+  /// are ignored by the flat style; [led] shows in both — the flat
+  /// action wears the same REC dot on its icon (see below).
   final bool cassette;
 
   /// True while the action's function is engaged (the deck key latches).
@@ -121,7 +122,8 @@ class HeaderAction extends StatelessWidget {
   /// True for the record action: its glyph wears the error red.
   final bool rec;
 
-  /// The REC light's mode on the deck key.
+  /// The REC light's mode: on the deck key it sits on the cap, on the
+  /// flat action at the icon's top-right. Off renders no dot.
   final CassetteLed led;
 
   @override
@@ -149,25 +151,45 @@ class HeaderAction extends StatelessWidget {
         height: kToolbarHeight,
         child: InkWell(
           onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
             children: [
-              IconTheme.merge(
-                data: IconThemeData(size: iconSize, color: color),
-                child: icon,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.0,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconTheme.merge(
+                      data: IconThemeData(size: iconSize, color: color),
+                      child: icon,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.0,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              // The REC light, at the icon's top-right corner — the same
+              // dot the cassette key wears on its cap (scheme.error, the
+              // contrast-pinned LED tone), so the pause/resume button
+              // carries the recording indicator in the flat style too.
+              if (led != CassetteLed.off)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: RecLed(
+                    key: const ValueKey('rec-led'),
+                    mode: led,
+                    color: scheme.error,
+                  ),
+                ),
             ],
           ),
         ),

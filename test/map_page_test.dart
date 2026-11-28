@@ -27,6 +27,7 @@ import 'package:unvisited/recording/recording_session.dart' show RecordingState;
 import 'package:unvisited/storage/track_store.dart';
 import 'package:unvisited/tile_source.dart';
 import 'package:unvisited/ui/app_model.dart';
+import 'package:unvisited/ui/cassette_key.dart' show CassetteLed, RecLed;
 import 'package:unvisited/ui/fog_of_war.dart';
 import 'package:unvisited/ui/ink_stroke.dart' show inkWidthMeters;
 import 'package:unvisited/ui/map_actions.dart';
@@ -156,15 +157,27 @@ void main() {
     await tester.pump();
 
     // The slot turns into the pause and Stop rides above it the whole
-    // session; the chip shows the live stats — the pulsing dot and the
-    // meters walked (the engine's haversine sum).
+    // session; the pause button wears the blinking REC light — the red
+    // dot lives on the key (like in the cassette style), not on the
+    // chip — and the chip carries the elapsed time alone, the meters
+    // walked (the engine's haversine sum) staying in the expanded panel.
     expect(find.byIcon(Icons.stop), findsOneWidget);
-    expect(
-      find.byIcon(Icons.fiber_manual_record),
-      findsOneWidget,
-      reason: 'the pulse dot on the chip',
+    expect(find.byIcon(Icons.fiber_manual_record), findsNothing);
+    final recLed = find.descendant(
+      of: find.ancestor(
+        of: find.byTooltip('Pause'),
+        matching: find.byType(HeaderAction),
+      ),
+      matching: find.byKey(const ValueKey('rec-led')),
     );
-    expect(find.text('11 m'), findsOneWidget);
+    expect(recLed, findsOneWidget);
+    expect(
+      tester.widget<RecLed>(recLed).mode,
+      CassetteLed.blink,
+      reason: 'the REC light blinks while recording',
+    );
+    expect(find.text('11 m'), findsNothing);
+    expect(find.text('00:01'), findsOneWidget);
 
     // The stop's import runs behind a real-file read that FakeAsync's
     // zone never drains (a flush queued inside it never settles), so the
@@ -270,6 +283,11 @@ void main() {
     await tester.tap(find.byTooltip('Pause'));
     await tester.pump();
     expect(model.recording!.state, RecordingState.paused);
+    expect(
+      tester.widget<RecLed>(find.byKey(const ValueKey('rec-led'))).mode,
+      CassetteLed.steady,
+      reason: 'the REC light on the resume key goes steady while paused',
+    );
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('Pause'), findsNothing);
     expect(
@@ -286,6 +304,11 @@ void main() {
     await tester.tap(find.byTooltip('Resume'));
     await tester.pump();
     expect(model.recording!.state, RecordingState.recording);
+    expect(
+      tester.widget<RecLed>(find.byKey(const ValueKey('rec-led'))).mode,
+      CassetteLed.blink,
+      reason: 'the REC light on the pause key blinks again on resume',
+    );
     expect(find.text('Pause'), findsOneWidget);
     expect(find.text('Resume'), findsNothing);
     expect(
@@ -549,13 +572,14 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Collapsed: the chip alone — duration and distance on it, no panel.
+    // Collapsed: the chip alone — the elapsed time only, no panel; the
+    // distance is not replicated onto the chip.
     expect(find.byKey(const ValueKey('stats-panel')), findsNothing);
     expect(find.text('00:02'), findsOneWidget);
-    expect(find.text('22 m'), findsOneWidget);
+    expect(find.text('22 m'), findsNothing);
 
-    // The tap rides the pulse dot's InkWell.
-    await tester.tap(find.byIcon(Icons.fiber_manual_record));
+    // The tap rides the chip's InkWell.
+    await tester.tap(find.byKey(const ValueKey('recording-chip')));
     await tester.pump();
 
     expect(find.byKey(const ValueKey('stats-panel')), findsOneWidget);
@@ -570,8 +594,8 @@ void main() {
     expect(find.text('Distance'), findsOneWidget);
     expect(
       find.text('22 m'),
-      findsNWidgets(2),
-      reason: 'the panel repeats the chip s distance',
+      findsOneWidget,
+      reason: 'the distance lives only in the panel, not on the chip',
     );
     expect(find.text('Elapsed'), findsOneWidget);
     // Chip, Elapsed and Moving all read 00:02 on this stream.
