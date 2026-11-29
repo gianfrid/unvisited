@@ -7,10 +7,6 @@ rules in [SPEC.md](SPEC.md); open work in [TODO.md](TODO.md).
 
 ## Recording
 
-- **Desktop recording** — geolocator ships no Linux implementation, so there
-  is no location source to plug behind the `PositionSource` interface;
-  the Record action is hidden where location support is absent. Revisit if a
-  usable Linux position source appears.
 - **Resume of a killed session** — startup salvage imports the staged file as
   a partial track instead; resuming the live session state is heavier than
   v1 needs.

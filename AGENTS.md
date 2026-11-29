@@ -23,11 +23,11 @@ Use `flutter`, not bare `dart`, for project commands (the `dart tool/*.dart` scr
 - At standstill Android delivers `bearing = 0.0` (not null) — treat it as an unknown sentinel and do not feed it into course-up or the recording marker (see SPEC.md).
 - Road attribution is intentionally sticky — the previously matched way wins while a rival stays within ~5 m; do not "simplify" it to nearest-way (justification in SPEC.md).
 - Data is local only; no network calls beyond OSM/CyclOSM tiles; JSON index by design, no database package.
-- Ask before adding packages beyond: `flutter_map` + `latlong2`, `file_picker`, `xml`, `archive`, `geolocator`, `flutter_compass`.
+- Ask before adding packages beyond: `flutter_map` + `latlong2`, `file_picker`, `xml`, `archive`, `geolocator`, `flutter_compass`, plus `geoclue` + `dbus` (approved 2026-11-29 for the desktop Linux GeoClue2 position source; both were already in the tree via geolocator_linux).
 - Do NOT add `dart_osmpbf`: it pins `archive ^3.6.1`, conflicting with the app's `archive` v4 — the road build CLI's PBF reader is hand-written in `tool/` for this reason.
 - No hardcoded user-visible strings: every string comes from `lib/l10n/app_strings.dart` in every supported language (currently English and Italian), and untranslated strings fail the tests; model/state classes never build user-facing sentences.
 - Never hand-edit generated assets: fixtures via `dart tool/make_fixtures.dart`; icons by editing `assets/icon/icon.svg`, then `dart tool/make_icons.dart` (needs an external SVG renderer; never add a rasterizer to app dependencies).
-- Desktop Linux has no location plugin: the Record action is hidden there unless the Settings "Debug recording" switch is on (debug sessions run from `SimulatedPositionSource`); production recording is Android-only.
+- Desktop Linux location comes from GeoClue2 over D-Bus (`GeocluePositionSource`, desktop id `gianfrid.unvisited.desktop`, polkit-authorized — install the entry once via `linux/desktop-entry.sh install`); the Settings "Debug recording" switch swaps in `SimulatedPositionSource` for debugging. geolocator 14's own Linux endpoint exists but is not used (wrong polkit desktop id, no up-front permission ask).
 
 ## Workflow
 
@@ -35,4 +35,4 @@ Load the `todo-plan-workflow` skill (installed at `~/.vibe/skills/todo-plan-work
 
 ## Scope boundary
 
-Nothing beyond SPEC.md's scope without agreement: no route planning, turn-by-turn navigation, per-service integrations, cloud, accounts, or vector-tile map sources without an explicit decision; desktop recording stays in the backlog.
+Nothing beyond SPEC.md's scope without agreement: no route planning, turn-by-turn navigation, per-service integrations, cloud, accounts, or vector-tile map sources without an explicit decision; desktop geotagged photos stay out of scope (Android-only by decision).
