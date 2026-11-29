@@ -642,6 +642,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('recording-chip')));
     await tester.pump();
 
+    // Expanded: the panel replaces the chip — the small version is gone.
+    expect(find.byKey(const ValueKey('recording-chip')), findsNothing);
     expect(find.byKey(const ValueKey('stats-panel')), findsOneWidget);
     // The live speed is the primary readout — the big one in the top
     // bar's center, showing the fix's own 1 m/s — no longer a panel row
@@ -654,12 +656,12 @@ void main() {
     expect(find.text('Distance'), findsOneWidget);
     expect(
       find.text('22 m'),
-      findsNWidgets(2),
-      reason: 'the chip and the panel both read the distance',
+      findsOneWidget,
+      reason: 'only the panel reads the distance while expanded',
     );
     expect(find.text('Elapsed'), findsOneWidget);
-    // Chip, Elapsed and Moving all read 00:02 on this stream.
-    expect(find.text('00:02'), findsNWidgets(3));
+    // Elapsed and Moving both read 00:02 on this stream.
+    expect(find.text('00:02'), findsNWidgets(2));
     expect(find.text('Moving'), findsOneWidget);
     expect(find.text('Altitude'), findsOneWidget);
     expect(
@@ -667,6 +669,14 @@ void main() {
       findsOneWidget,
       reason: 'the last accepted fix s altitude',
     );
+
+    // Tapping the panel collapses it back to the small chip.
+    await tester.tap(find.byKey(const ValueKey('stats-panel')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('stats-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('recording-chip')), findsOneWidget);
+    expect(find.text('00:02'), findsOneWidget);
+    expect(find.text('22 m'), findsOneWidget);
   });
 
   testWidgets('the recording camera follows the fixes; a pan releases it', (
@@ -5182,28 +5192,22 @@ void main() {
         Rect rect(Key key) => tester.getRect(find.byKey(key));
         bool overlaps(Rect a, Rect b) => a.overlaps(b.deflate(1));
 
-        void assertClear(String state) {
+        void assertClear(String state, Key hudKey) {
           final marker = rect(const ValueKey('recording-marker-disc'));
           expect(
-            overlaps(marker, rect(const ValueKey('recording-chip'))),
+            overlaps(marker, rect(hudKey)),
             isFalse,
-            reason: '$state: the marker sits under the chip',
+            reason: '$state: the marker sits under the HUD card',
           );
         }
 
-        assertClear('panel closed');
+        assertClear('panel closed', const ValueKey('recording-chip'));
         await tester.tap(find.byKey(const ValueKey('recording-chip')));
         await tester.pump();
-        assertClear('panel open');
-        expect(
-          overlaps(
-            rect(const ValueKey('recording-marker-disc')),
-            rect(const ValueKey('stats-panel')),
-          ),
-          isFalse,
-          reason: 'panel open: the marker sits under the stats panel',
-        );
-        // The chip row must fit the narrowest surface without overflowing.
+        // Expanded, the stats panel replaces the chip in the column.
+        assertClear('panel open', const ValueKey('stats-panel'));
+        // The expanded card must fit the narrowest surface without
+        // overflowing.
         expect(tester.takeException(), isNull);
       },
     );
