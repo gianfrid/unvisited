@@ -115,8 +115,12 @@ enum RoadFileFailure {
 /// [imports] (every import path) and [recorder] (the recording session) —
 /// as thin delegating members so the UI keeps one access point.
 class AppModel extends ChangeNotifier {
-  AppModel(this.store, {PhotoSource? photoSource})
-    : photoSource = photoSource ?? defaultPhotoSource() {
+  AppModel(
+    this.store, {
+    PhotoSource? photoSource,
+    PositionSource Function()? positionSourceFactory,
+    Future<bool> Function()? geoclueProbe,
+  }) : photoSource = photoSource ?? defaultPhotoSource() {
     imports = ImportCoordinator(
       store: store,
       roadMatcher: () => _roadMatcher,
@@ -126,6 +130,12 @@ class AppModel extends ChangeNotifier {
       store: store,
       imports: imports,
       onChanged: _catalogDataChanged,
+      // Tests may inject the geolocator-backed source and pin the GeoClue
+      // probe off: they run on a Linux host but mock the geolocator
+      // channel and must stay off the real system bus; production
+      // defaults to the real platform's source and probe.
+      platformSource: positionSourceFactory ?? defaultPositionSource,
+      geoclueProbe: geoclueProbe,
     );
     player = PlaybackController(store: store, onChanged: notifyListeners);
   }

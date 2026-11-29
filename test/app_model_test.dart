@@ -125,7 +125,9 @@ void main() {
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('unvisited-store');
-    model = AppModel(TrackStore(root));
+    // The GeoClue probe is pinned off: tests run on a Linux host and must
+    // never touch the real system bus.
+    model = AppModel(TrackStore(root), geoclueProbe: () async => false);
   });
 
   tearDown(() {
@@ -1198,8 +1200,10 @@ void main() {
     });
 
     test('start is gated closed when no host plugin answers', () async {
-      // The unit-test host has no geolocator; the gate fails closed
-      // instead of half-starting a session nobody can feed.
+      // The unit-test host has no geolocator and the GeoClue probe is
+      // pinned off (the suite never touches the real system bus); the
+      // gate fails closed instead of half-starting a session nobody
+      // can feed.
       expect(await model.startRecording(), isNull);
       expect(model.isRecording, isFalse);
     });
