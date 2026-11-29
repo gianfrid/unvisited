@@ -1,11 +1,11 @@
-/// A debug-only [PositionSource] for desktop Linux, where no location
-/// plugin exists (geolocator ships no Linux implementation): it emits one
-/// fix per [interval] along a circle of [radius] around
-/// ([startLat], [startLon]) at a constant [speed], so the whole recording
-/// pipeline — engine filters, staging GPX, dashboard, follow-camera,
-/// stop-with-name, unified import, startup salvage — can be exercised
-/// without a GPS. It is reachable only through the Settings "Debug
-/// recording" switch on a platform without location support; on Android
+/// A debug-only [PositionSource] for desktop Linux: it emits one fix per
+/// [interval] along a circle of [radius] around ([startLat], [startLon])
+/// at a constant [speed], so the whole recording pipeline — engine
+/// filters, staging GPX, dashboard, follow-camera, stop-with-name,
+/// unified import, startup salvage — can be exercised without a real
+/// location source (e.g. on a machine without the geoclue service). It
+/// is reachable only through the Settings "Debug recording" switch on
+/// desktop Linux, where it replaces the GeoClue source; on Android
 /// sessions always use the geolocator-backed source.
 ///
 /// Pure Dart like the rest of `lib/recording/` (no Flutter, no latlong2),

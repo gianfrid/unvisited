@@ -513,9 +513,9 @@ class TrackStore {
   bool get keepScreenOn => _settings.keepScreenOn;
   bool get debugLogging => _settings.debugLogging;
 
-  /// Whether desktop debug recording is on (default off): where the
-  /// platform has no location plugin, the Record action then runs from a
-  /// simulated position source (see `SimulatedPositionSource`).
+  /// Whether desktop debug recording is on (default off): on desktop Linux
+  /// the Record action then runs from a simulated position source instead
+  /// of GeoClue (see `SimulatedPositionSource`).
   bool get debugRecording => _settings.debugRecording;
 
   /// Whether the glowing unvisited-roads overlay draws (default on).
