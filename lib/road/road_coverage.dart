@@ -75,7 +75,10 @@ class CoverageReport {
 /// of way-id-to-length maps - scalars only, never geometry, so the
 /// worst case is tens of MB of maps, not decoded polylines. Reports are
 /// memoized by viewport tile rectangle plus unlock epoch, so follow-
-/// camera re-centers at an unchanged rectangle skip all work.
+/// camera re-centers at an unchanged rectangle skip all work. A pass
+/// whose epoch changed mid-walk (invalidate() landed while it awaited)
+/// stores nothing, so the memo can never serve a superseded pass's
+/// answer under the new epoch.
 class ViewportCoverage {
   ViewportCoverage(this._store,
       {this.maxTilesPerAxis = 6, this.overlayMaxTiles = 3,
@@ -158,6 +161,9 @@ class ViewportCoverage {
     LatLng northEast,
     Map<String, List<List<LatLng>>> corridorsByWay,
   ) async {
+    // Same epoch rule as coverage(): a pass invalidated mid-walk stores
+    // nothing, so the memo can never serve its stale list.
+    final enteredVersion = _corridorVersion;
     final rectangle = _rectangleFor(southWest, northEast,
         maxTiles: overlayMaxTiles);
     if (rectangle == null) {
@@ -231,8 +237,10 @@ class ViewportCoverage {
       }
       await Future<void>.delayed(Duration.zero);
     }
-    _computedOverlayAtVersion = _corridorVersion;
-    _lastOverlay = out;
+    if (_corridorVersion == enteredVersion) {
+      _computedOverlayAtVersion = _corridorVersion;
+      _lastOverlay = out;
+    }
     return out;
   }
 
@@ -349,6 +357,12 @@ class ViewportCoverage {
     LatLng northEast,
     Map<String, List<List<LatLng>>> corridorsByWay,
   ) async {
+    // The corridor epoch this pass entered at. The memo stores at the
+    // end of the walk are written only if the epoch is unchanged by
+    // then: a pass superseded mid-walk by invalidate() must not poison
+    // the memo with its stale answer under the new epoch, where a later
+    // call at the same view would memo-hit it.
+    final enteredVersion = _corridorVersion;
     final rectangle = _rectangleFor(southWest, northEast);
     if (rectangle == null) return null;
     final (x0, y0, x1, y1) = rectangle;
@@ -389,8 +403,10 @@ class ViewportCoverage {
       await Future<void>.delayed(Duration.zero);
     }
     if (wayBoxes.isEmpty) {
-      _computedAtVersion = _corridorVersion;
-      _lastReport = null;
+      if (_corridorVersion == enteredVersion) {
+        _computedAtVersion = _corridorVersion;
+        _lastReport = null;
+      }
       return null;
     }
 
@@ -410,14 +426,16 @@ class ViewportCoverage {
       }
       coveredMeters += covered.clamp(0.0, total);
     }
-    _computedAtVersion = _corridorVersion;
     final report = CoverageReport(
       totalMeters: totalMeters,
       matchedMeters: coveredMeters,
       wayCount: wayBoxes.length,
       bucketCount: bucketCount,
     );
-    _lastReport = report;
+    if (_corridorVersion == enteredVersion) {
+      _computedAtVersion = _corridorVersion;
+      _lastReport = report;
+    }
     return report;
   }
 }

@@ -714,6 +714,46 @@ void main() {
       expect(model.viewportReport!.matchedMeters, walkedBefore);
     });
 
+    test('a region swap mid-pass cannot land the stale answer', () async {
+      activateRoad();
+      final dir = stageDir();
+      File('${dir.path}${Platform.pathSeparator}main_street_walk.gpx')
+          .writeAsBytesSync(fixture('main_street_walk.gpx'));
+      await model.importFromDirectory(dir.path);
+
+      // A coverage pass starts and suspends inside its first await; the
+      // region is then removed synchronously. The in-flight pass's guards
+      // (corners, setting) cannot see the swap - without a sequence over
+      // the passes, it lands and repopulates the cleared chip and overlay.
+      model.viewportSettled(
+          const LatLng(52.515, 13.400), const LatLng(52.525, 13.415));
+      model.setRoadFile(null);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      expect(model.viewportReport, isNull);
+      expect(model.viewportOverlay, isEmpty);
+    });
+
+    test('a catalog change mid-pass lands the fresh answer', () async {
+      activateRoad();
+      // A pass starts on the empty catalog and suspends mid-walk...
+      model.viewportSettled(
+          const LatLng(52.515, 13.400), const LatLng(52.525, 13.415));
+      // ...then the import lands: the catalog change invalidates the memo
+      // and starts a fresh pass at the same (unmoved) corners, and only
+      // the fresh corridors' answer may land.
+      final dir = stageDir();
+      File('${dir.path}${Platform.pathSeparator}main_street_walk.gpx')
+          .writeAsBytesSync(fixture('main_street_walk.gpx'));
+      await model.importFromDirectory(dir.path);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      final report = model.viewportReport;
+      expect(report, isNotNull);
+      expect(report!.matchedMeters, greaterThan(0));
+      expect(model.viewportOverlay.map((w) => w.$1), isNot(contains('1001')));
+    });
+
     test('below the zoom floor there is no report', () async {
       activateRoad();
 
