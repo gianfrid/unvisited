@@ -170,6 +170,28 @@ void main() {
     expect(store.parsedBucketCount, parsed);
   });
 
+  test('a chip pass invalidated mid-walk does not poison the memo', () async {
+    // The race this pins: pass A enters at corridor epoch v, an
+    // invalidate() lands mid-walk (epoch v+1) and pass B enters at v+1 -
+    // then A's walk ends and must not store its stale report under the
+    // new epoch, where a later call at the same view would memo-hit it.
+    final main = store
+        .bucketAt(52.5200, 13.4075)
+        .singleWhere((w) => w.id == '1001');
+    final walked = {
+      '1001': [List.of(main.points)],
+    };
+    final stale = coverage.coverage(blockView().$1, blockView().$2, {});
+    coverage.invalidate();
+    final freshPass = coverage.coverage(blockView().$1, blockView().$2, walked);
+    await stale; // the superseded pass finishes its walk here
+    final served = await coverage.coverage(blockView().$1, blockView().$2, walked);
+    expect(served, isNotNull);
+    expect(served!.matchedMeters, greaterThan(0),
+        reason: 'the memo must answer the fresh corridors, not A\'s stale walk');
+    await freshPass;
+  });
+
   group('unvisited overlay', () {
     test('no corridors leaves every way fully dark', () async {
       final overlay =
@@ -240,6 +262,28 @@ void main() {
           await coverage.unvisitedIn(blockView().$1, blockView().$2, {});
       expect(identical(first, second), isTrue);
       expect(store.parsedBucketCount, parsed);
+    });
+
+    test('an overlay pass invalidated mid-walk does not poison the memo',
+        () async {
+      // Same race as the chip pass above: a superseded overlay walk must
+      // not store its stale list under the new corridor epoch.
+      final main = store
+          .bucketAt(52.5200, 13.4075)
+          .singleWhere((w) => w.id == '1001');
+      final walked = {
+        '1001': [List.of(main.points)],
+      };
+      final stale = coverage.unvisitedIn(blockView().$1, blockView().$2, {});
+      coverage.invalidate();
+      final freshPass =
+          coverage.unvisitedIn(blockView().$1, blockView().$2, walked);
+      await stale; // the superseded pass finishes its walk here
+      final served =
+          await coverage.unvisitedIn(blockView().$1, blockView().$2, walked);
+      expect(served.map((w) => w.$1), isNot(contains('1001')),
+          reason: 'Main Street is walked in the fresh corridors');
+      await freshPass;
     });
 
     test('a pan inside the same tiles keeps the glow covering the view',

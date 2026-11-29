@@ -195,9 +195,20 @@ class AppModel extends ChangeNotifier {
 
   (LatLng, LatLng)? _viewportCorners;
 
+  /// Sequence over viewport-coverage passes: every recompute call (and
+  /// every road-file swap) takes the next number synchronously, and a
+  /// pass may land its answer only while it is still the newest. A
+  /// catalog change mid-await therefore supersedes the in-flight pass
+  /// instead of racing it - its stale-corridors answer can never
+  /// overwrite the fresh one.
+  int _coveragePassSeq = 0;
+
   Future<void> _recomputeViewportCoverage() async {
     final coverage = _viewportCoverage;
     final corners = _viewportCorners;
+    // Bumped synchronously on every call, so the guards below can tell
+    // whether a newer pass has superseded this one.
+    final pass = ++_coveragePassSeq;
     // The setting is the feature switch: off means no report, no
     // overlay, and no geometry pass at all. Clearing here (not just
     // hiding the chip) keeps a stale answer from outliving the toggle
@@ -217,16 +228,25 @@ class AppModel extends ChangeNotifier {
     }
     final corridors = mergedCorridors();
     final report = await coverage.coverage(corners.$1, corners.$2, corridors);
-    // A later settle, or switching the feature off, superseded this
-    // pass while it awaited: its answer would arrive out of order (and
-    // must not re-populate a switched-off chip).
-    if (_viewportCorners != corners || !showUnvisitedRoads) return;
+    // A later settle, a catalog change, a road-file swap, or switching
+    // the feature off superseded this pass while it awaited: its answer
+    // would arrive out of order (and must not re-populate a switched-off
+    // chip or a swapped-out region).
+    if (pass != _coveragePassSeq ||
+        _viewportCorners != corners ||
+        !showUnvisitedRoads) {
+      return;
+    }
     final overlay = await coverage.unvisitedIn(
       corners.$1,
       corners.$2,
       corridors,
     );
-    if (_viewportCorners != corners || !showUnvisitedRoads) return;
+    if (pass != _coveragePassSeq ||
+        _viewportCorners != corners ||
+        !showUnvisitedRoads) {
+      return;
+    }
     final changed =
         !identical(report, _viewportReport) ||
         !identical(overlay, _viewportOverlay);
@@ -257,6 +277,9 @@ class AppModel extends ChangeNotifier {
   ///
   /// Imports compute unlock state for new tracks while it is active.
   void setRoadFile(String? path) {
+    // Supersede any coverage pass still in flight against the previous
+    // region: its answer must not land after the swap cleared the state.
+    _coveragePassSeq++;
     // Release the previous file handle before swapping (the store reads
     // bucket slices from disk on demand).
     _roadStore?.close();
