@@ -26,15 +26,20 @@ Future<void> main() async {
       cacheDir: cacheDir,
       versionFuture: AppVersion.resolve(hostBuildTime: hostBuildTime),
       locationSupported: locationSupportAvailable,
+      // Photos are Android-only (the gallery export rides the Android
+      // host channel); desktop Linux has a location fix via GeoClue2 but
+      // no photo feature.
+      photosSupported: Platform.isAndroid,
     ),
   );
 }
 
-/// Whether this platform has a location plugin at all. geolocator ships
+/// Whether this platform can deliver a position at all. geolocator ships
 /// Android/iOS/macOS/Windows/web implementations; desktop Linux has none,
-/// so a location fix can never be obtained there and the locate action is
-/// pointless. Read once at startup: the platform cannot change at runtime.
-final bool locationSupportAvailable = !Platform.isLinux;
+/// but GeoClue2 over the system D-Bus serves the same role there (see
+/// `GeocluePositionSource`), so every shipped platform has a location
+/// source. Read once at startup: the platform cannot change at runtime.
+final bool locationSupportAvailable = true;
 
 /// App-private storage. Android: the host channel's `filesDir`.
 /// Desktop (Linux dev runs): the XDG data home. Last resort: a local folder.
@@ -113,6 +118,7 @@ class UnvisitedApp extends StatelessWidget {
     required this.cacheDir,
     this.versionFuture,
     this.locationSupported = false,
+    this.photosSupported = false,
   });
 
   final AppModel model;
@@ -122,6 +128,10 @@ class UnvisitedApp extends StatelessWidget {
   /// Whether the platform can deliver a position at all; see
   /// [locationSupportAvailable].
   final bool locationSupported;
+
+  /// Whether the geotagged-photo feature exists on this platform
+  /// (Android only; see `main`).
+  final bool photosSupported;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +174,7 @@ class UnvisitedApp extends StatelessWidget {
           cacheDir: cacheDir,
           versionFuture: versionFuture,
           locationSupported: locationSupported,
+          photosSupported: photosSupported,
         ),
       ),
     );

@@ -384,11 +384,11 @@ class SettingsSheet extends StatelessWidget {
                       vertical: 0,
                     ),
                   ),
-                  // Debug recording: a desktop-Linux dev aid — the platform
-                  // has no location plugin, so with this on the Record
-                  // action shows and sessions run from a simulated position
-                  // source. Linux-only row: where a real GPS exists (Android)
-                  // recording needs no simulation.
+                  // Debug recording: a desktop-Linux dev aid — with this on,
+                  // sessions run from a simulated position source instead of
+                  // the system location (GeoClue2), e.g. on machines without
+                  // the geoclue service. Linux-only row: where a real GPS
+                  // exists (Android) recording needs no simulation.
                   if (Platform.isLinux)
                     ListTile(
                       dense: true,

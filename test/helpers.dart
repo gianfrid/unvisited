@@ -14,6 +14,8 @@ import 'package:unvisited/import/fit_parser.dart';
 import 'package:unvisited/models/track.dart';
 import 'package:unvisited/photos/photo_source.dart';
 import 'package:unvisited/recording/android_position_source.dart';
+import 'package:unvisited/recording/geoclue_position_source.dart'
+    show GeoclueLocateException, GeoclueLocateFailure;
 import 'package:unvisited/recording/position_source.dart'
     show PositionFix, PositionSource;
 import 'package:unvisited/storage/track_store.dart';
@@ -69,16 +71,23 @@ Directory createCache() {
 /// to reach under it — salvage, delete, file assertions). [photoSource]
 /// replaces the platform capture default so a widget test never touches
 /// the camera plugin.
-Future<AppModel> createModel([Directory? root, PhotoSource? photoSource]) async {
+Future<AppModel> createModel([
+  Directory? root,
+  PhotoSource? photoSource,
+  bool linuxGeoclue = false,
+]) async {
   final model = AppModel(
     TrackStore(root ?? createRoot()),
     photoSource: photoSource,
     // Tests run on a Linux host but exercise the geolocator path through
     // channel mocks, so the model's platform source is the Android one,
-    // and the GeoClue probe is pinned off (the suite stays off the real
-    // system bus).
+    // the Linux GeoClue path is off, and the probe/locate are pinned off
+    // (the suite stays off the real system bus).
     positionSourceFactory: () => const AndroidPositionSource(),
     geoclueProbe: () async => false,
+    geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+        throw const GeoclueLocateException(GeoclueLocateFailure.noService),
+    linuxGeoclue: linuxGeoclue,
   );
   await model.load();
   return model;
@@ -114,6 +123,7 @@ Future<void> pumpMapPage(
   required AppModel model,
   Directory? cache,
   bool locationSupported = true,
+  bool photosSupported = true,
   String buildTime = testBuildTime,
 }) async {
   await tester.pumpWidget(
@@ -123,6 +133,9 @@ Future<void> pumpMapPage(
         cacheDir: cache ?? createCache(),
         versionFuture: Future.value(buildTime),
         locationSupported: locationSupported,
+        // Tests run on a Linux host but exercise the Android feature set
+        // through channel mocks, so photos default on here.
+        photosSupported: photosSupported,
       ),
     ),
   );
