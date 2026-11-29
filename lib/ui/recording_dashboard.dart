@@ -28,8 +28,8 @@ export 'follow_camera.dart' show nearestEquivalentRotation;
 /// The recording dashboard: everything a running session shows. Extracted
 /// from `map_page.dart`'s state (which keeps the map, the fog overlay, the
 /// locate/record buttons and the fits): the HUD chip with its per-fix
-/// elapsed time and distance in one row, and the expandable
-/// stats panel — a
+/// elapsed time and distance in one row, which expands into the stats
+/// panel in its place (the small chip disappears while expanded) — a
 /// child of the page's bottom stack — the screen latch, and the
 /// follow-camera wiring that rides the session's fixes
 /// (the [FollowCamera] module itself is shared with track playback; see
@@ -391,66 +391,70 @@ class RecordingDashboardState extends State<RecordingDashboard>
     );
   }
 
-  /// The dashboard's part: the HUD chip and the expandable stats panel,
-  /// as one child of the page's bottom column (under the selection bar and
+  /// The dashboard's part: the HUD chip or the expanded stats panel, as
+  /// one child of the page's bottom column (under the selection bar and
   /// the action stack — see `MapPage`). The chip is one short row — the
   /// elapsed time and the distance, plus the expand chevron — so the
   /// column stays short enough for the follow-camera to keep the marker
-  /// above it; tapping it expands the panel with the remaining live
-  /// numbers (avg speed, both durations, altitude). The recording's red
-  /// dot rides the record cluster's key, not the chip (see
-  /// `map_controls.dart`). The headline speed lives in the top bar.
+  /// above it. Tapping it swaps the chip for the stats panel (the small
+  /// row disappears while expanded) with the remaining live numbers (avg
+  /// speed, both durations, altitude); tapping the panel swaps back.
+  /// The recording's red dot rides the record cluster's key, not the
+  /// chip (see `map_controls.dart`). The headline speed lives in the top
+  /// bar.
   Widget _dashboard(RecordingSession session, AppStrings strings) {
     final meters = session.distanceMeters;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Card(
-            child: InkWell(
-              key: const ValueKey('recording-chip'),
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                setState(() => _panelOpen = !_panelOpen);
-                // The column just grew or shrank: re-frame now instead of
-                // on the next fix, so the marker never sits under the
-                // panel for up to a second.
-                _recenterOnFix();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      formatDuration(session.elapsed),
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    if (meters > 0) ...[
-                      const SizedBox(width: 12),
+      child: _panelOpen
+          ? StatsPanel(
+              session: session,
+              strings: strings,
+              onTap: _togglePanel,
+            )
+          : Card(
+              child: InkWell(
+                key: const ValueKey('recording-chip'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: _togglePanel,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        formatDistance(meters),
+                        formatDuration(session.elapsed),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
+                      if (meters > 0) ...[
+                        const SizedBox(width: 12),
+                        Text(
+                          formatDistance(meters),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                      const SizedBox(width: 10),
+                      Icon(
+                        Icons.expand_more,
+                        size: 18,
+                        color: Theme.of(context).hintColor,
+                      ),
                     ],
-                    const SizedBox(width: 10),
-                    Icon(
-                      _panelOpen ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                      color: Theme.of(context).hintColor,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (_panelOpen) StatsPanel(session: session, strings: strings),
-        ],
-      ),
     );
+  }
+
+  /// Toggles the chip ↔ stats panel swap. The column just grew or shrank:
+  /// re-frame now instead of on the next fix, so the marker never sits
+  /// under the panel (or floats where the chip was) for up to a second.
+  void _togglePanel() {
+    setState(() => _panelOpen = !_panelOpen);
+    _recenterOnFix();
   }
 }

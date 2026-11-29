@@ -1,5 +1,7 @@
 /// The recording dashboard's expanded stats panel: the engine's live
-/// numbers as a compact two-column grid in the card under the HUD chip.
+/// numbers as a compact two-column grid in the card that replaces the
+/// HUD chip while expanded. The whole card is the collapse tap target,
+/// with the chevron at the grid's right end marking it.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +11,18 @@ import '../recording/recording_session.dart';
 import 'format.dart';
 
 class StatsPanel extends StatelessWidget {
-  const StatsPanel({super.key, required this.session, required this.strings});
+  const StatsPanel({
+    super.key,
+    required this.session,
+    required this.strings,
+    required this.onTap,
+  });
 
   final RecordingSession session;
   final AppStrings strings;
+
+  /// Tapping the panel collapses it back to the small HUD chip.
+  final void Function() onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -52,16 +62,32 @@ class StatsPanel extends StatelessWidget {
         ),
     ];
     return Card(
-      key: const ValueKey('stats-panel'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Table(
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          columnWidths: const {
-            0: FlexColumnWidth(),
-            1: FlexColumnWidth(),
-          },
-          children: grid,
+      child: InkWell(
+        key: const ValueKey('stats-panel'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Table(
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  columnWidths: const {
+                    0: FlexColumnWidth(),
+                    1: FlexColumnWidth(),
+                  },
+                  children: grid,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.expand_less,
+                size: 18,
+                color: Theme.of(context).hintColor,
+              ),
+            ],
+          ),
         ),
       ),
     );
