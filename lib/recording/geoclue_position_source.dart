@@ -21,8 +21,11 @@
 /// platforms, and nothing there references this class.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:dbus/dbus.dart'
+    show DBusAccessDeniedException, DBusErrorException, DBusServiceUnknownException;
 import 'package:geoclue/geoclue.dart';
 
 import 'position_source.dart';
@@ -30,6 +33,32 @@ import 'position_source.dart';
 /// The desktop entry id the GeoClue polkit agent authorizes against
 /// (see `linux/gianfrid.unvisited.desktop`).
 const String geoclueDesktopId = 'gianfrid.unvisited.desktop';
+
+/// Why a one-shot GeoClue locate failed, in terms the UI's locate flow
+/// already distinguishes (the mapper to `LocationFailure` lives in the
+/// app model).
+enum GeoclueLocateFailure {
+  /// No geoclue service on the system bus (or no bus at all).
+  noService,
+
+  /// The polkit agent refused the client (or the desktop entry is not
+  /// installed, so the agent cannot authorize the app).
+  denied,
+
+  /// Anything else — a timeout waiting for a fix, a decode error.
+  other,
+}
+
+/// Thrown by [GeocluePositionSource.currentLocation] with the classified
+/// [failure].
+class GeoclueLocateException implements Exception {
+  const GeoclueLocateException(this.failure);
+
+  final GeoclueLocateFailure failure;
+
+  @override
+  String toString() => 'GeoclueLocateException($failure)';
+}
 
 class GeocluePositionSource implements PositionSource {
   const GeocluePositionSource({this.desktopId = geoclueDesktopId});
@@ -62,6 +91,31 @@ class GeocluePositionSource implements PositionSource {
         // none. Either way the engine's staleness test sees a UTC time.
         time: (location.timestamp ?? DateTime.now()).toUtc(),
       );
+
+  /// One-shot current location through GeoClue (the Locate action on
+  /// desktop Linux): starts a client — the polkit agent's prompt happens
+  /// here, so callers must only reach this from a user-initiated path —
+  /// and returns the last known or first fresh fix within [timeout].
+  /// Failures are classified into [GeoclueLocateException].
+  static Future<GeoClueLocation> currentLocation({
+    String desktopId = geoclueDesktopId,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    try {
+      return await GeoClue.getLocation(desktopId: desktopId).timeout(timeout);
+    } on TimeoutException {
+      throw const GeoclueLocateException(GeoclueLocateFailure.other);
+    } on DBusServiceUnknownException {
+      // No org.freedesktop.GeoClue2 on the system bus: no geoclue service.
+      throw const GeoclueLocateException(GeoclueLocateFailure.noService);
+    } on DBusAccessDeniedException {
+      throw const GeoclueLocateException(GeoclueLocateFailure.denied);
+    } on DBusErrorException {
+      throw const GeoclueLocateException(GeoclueLocateFailure.other);
+    } catch (_) {
+      throw const GeoclueLocateException(GeoclueLocateFailure.other);
+    }
+  }
 
   /// The Linux permission gate: can this app start a GeoClue client at
   /// all? Starting the client is where the polkit agent asks — a missing

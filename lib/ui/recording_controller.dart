@@ -26,18 +26,24 @@ PositionSource defaultPositionSource() => Platform.isLinux
     : const AndroidPositionSource();
 
 /// The while-in-use gate ahead of a session start: geolocator's permission
-/// flow wherever the plugin exists (Android and the other geolocator
-/// platforms — and the mocked channel in tests). geolocator ships no Linux
-/// implementation, so there the gate is starting a GeoClue client
-/// ([GeocluePositionSource.probe]) — the polkit agent's prompt is the
-/// Linux permission ask. Either way the gate fails closed: a session is
-/// never half-started with no source to feed it (broken setups included).
+/// flow wherever geolocator is the location path (Android and the other
+/// plugin platforms — and the mocked channel in tests); on desktop Linux
+/// the gate is starting a GeoClue client ([GeocluePositionSource.probe]) —
+/// the polkit agent's prompt is the Linux permission ask. Either way the
+/// gate fails closed: a session is never half-started with no source to
+/// feed it (broken setups included).
 ///
-/// [geoclueProbe] overrides the GeoClue probe — the test seam that keeps
+/// [linuxGeoclue] selects the Linux path (production default
+/// [Platform.isLinux]; tests pass false to exercise the geolocator mock);
+/// [geoclueProbe] overrides the probe itself — the test seam that keeps
 /// the offline test run off the host's real system bus.
 Future<bool> locationPermissionGate({
+  bool? linuxGeoclue,
   Future<bool> Function()? geoclueProbe,
 }) async {
+  if (linuxGeoclue ?? Platform.isLinux) {
+    return (geoclueProbe ?? GeocluePositionSource.probe)();
+  }
   try {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -45,13 +51,8 @@ Future<bool> locationPermissionGate({
     }
     return permission != LocationPermission.denied &&
         permission != LocationPermission.deniedForever;
-  } on MissingPluginException {
-    if (Platform.isLinux) {
-      return (geoclueProbe ?? GeocluePositionSource.probe)();
-    }
-    return false;
   } catch (_) {
-    // A broken plugin setup: fail closed.
+    // No host plugin (test runs) or a broken setup: fail closed.
     return false;
   }
 }
@@ -69,7 +70,9 @@ class RecordingController {
     required this.onChanged,
     PositionSource Function()? platformSource,
     this._geoclueProbe,
-  }) : _platformSource = platformSource ?? defaultPositionSource;
+    bool? linuxGeoclue,
+  })  : _platformSource = platformSource ?? defaultPositionSource,
+        _linuxGeoclue = linuxGeoclue ?? Platform.isLinux;
 
   final TrackStore store;
   final ImportCoordinator imports;
@@ -85,6 +88,11 @@ class RecordingController {
   /// production (the real probe), pinned in tests so they never touch the
   /// host's system bus.
   final Future<bool> Function()? _geoclueProbe;
+
+  /// Whether the Linux GeoClue path is the location path here (production
+  /// default [Platform.isLinux]; tests pass false to exercise the
+  /// geolocator mock).
+  final bool _linuxGeoclue;
 
   /// The live recording session, or null. The map's HUD chip reads this.
   RecordingSession? _recording;
@@ -118,7 +126,10 @@ class RecordingController {
       {PositionSource? source, bool permissionGate = true}) async {
     if (_recording != null) return null; // One at a time.
     if (permissionGate &&
-        !await locationPermissionGate(geoclueProbe: _geoclueProbe)) {
+        !await locationPermissionGate(
+          linuxGeoclue: _linuxGeoclue,
+          geoclueProbe: _geoclueProbe,
+        )) {
       return null;
     }
     final start = DateTime.now();

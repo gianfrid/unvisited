@@ -79,6 +79,7 @@ class MapPage extends StatefulWidget {
     required this.cacheDir,
     this.versionFuture,
     this.locationSupported = false,
+    this.photosSupported = false,
   });
 
   final AppModel model;
@@ -88,10 +89,16 @@ class MapPage extends StatefulWidget {
   /// fixed value so no git process is spawned from a widget test.
   final Future<String>? versionFuture;
 
-  /// Whether the platform has a location plugin. When false (desktop
-  /// Linux) the Locate action is not offered at all — it could only ever
-  /// fail there.
+  /// Whether the platform has a location source (geolocator, or GeoClue2
+  /// on desktop Linux). When false the Locate action is not offered at
+  /// all — it could only ever fail there.
   final bool locationSupported;
+
+  /// Whether the platform offers the geotagged-photo feature. Photos are
+  /// Android-only by decision (the gallery export rides the Android host
+  /// channel), so desktop Linux passes false even though it now has a
+  /// location fix.
+  final bool photosSupported;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -236,13 +243,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// instead of sitting there as a dead button.
   bool _gpsWorking = false;
 
-  /// Whether desktop debug recording is active: this platform has no
-  /// location plugin and the Settings "Debug recording" switch is on.
-  /// Then the record cluster shows without a real fix and sessions run
-  /// from a simulated position source (see RecordCluster's
-  /// `debugSourceFactory`).
+  /// Whether desktop debug recording is active: desktop Linux (the only
+  /// platform where the Settings "Debug recording" row exists) with the
+  /// switch on. Then sessions run from a simulated position source
+  /// instead of GeoClue (see RecordCluster's `debugSourceFactory`) — the
+  /// override for machines without the geoclue service.
   bool get _debugRecording =>
-      !widget.locationSupported && widget.model.debugRecording;
+      Platform.isLinux && widget.model.debugRecording;
 
   /// How long the page waits before another silent fix attempt while
   /// [_gpsWorking] is still false: GPS may have been off or cold at
@@ -1398,8 +1405,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
   /// Centers the map on the last saved position while waiting for a live
   /// fix (and moves onto the fix once it arrives). Never asks for
-  /// permission; when none is granted or the platform has no location
-  /// support (desktop Linux) this leaves the camera where it was.
+  /// permission (on desktop Linux the silent poll never starts a GeoClue
+  /// client, so it cannot trigger the polkit prompt either); when no fix
+  /// can be had this leaves the camera where it was.
   Future<void> _silentPositionUpdate() async {
     final pos = await widget.model.currentPosition(prompt: false);
     if (!mounted || pos == null) return;
@@ -1447,9 +1455,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       // No session fix yet: a real attempt is the only way to answer
       // "where am I"; its success arms the follow below.
     }
-    // On a platform without a location plugin (desktop Linux) there is no
-    // GPS locate — but while a replay runs, the pill's last slot is a
-    // follow button instead: re-arm the follow on the replay's cursor,
+    // While a replay runs, the pill's last slot is a follow button
+    // instead of a locate: re-arm the follow on the replay's cursor,
     // re-centering on the moving marker after a pan released it.
     if (widget.model.playback != null) {
       _playbackKey.currentState?.rearmFollow();
@@ -2125,11 +2132,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           // vertically centered in the same band as the pill — an exact
           // mirror of it, not anchored differently. Big labeled buttons
           // away from the other controls, sized for a handlebar mount.
-          // Where the platform has a location plugin, or debug recording
-          // is switched on there (desktop debugging with a simulated
-          // source): a record button on a GPS-less platform would be a dead
-          // button (its slot also stays hidden until a real fix arrived,
-          // see `RecordCluster`).
+          // Where the platform has a location source (geolocator, or
+          // GeoClue2 on desktop Linux), or debug recording is switched on
+          // there (desktop debugging with a simulated source): a record
+          // button on a source-less platform would be a dead button (its
+          // slot also stays hidden until a real fix arrived, see
+          // `RecordCluster`).
           if ((widget.locationSupported || _debugRecording) &&
               widget.model.playback == null)
             Positioned(
@@ -2147,10 +2155,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     model: widget.model,
                     gpsWorking: _gpsWorking,
                     debugRecording: _debugRecording,
-                    // Desktop debug sessions record from a simulated source
-                    // starting at the current map center, so the follow
-                    // camera and the staged track begin where the user is
-                    // looking.
+                    // Desktop debug sessions (the Settings switch on)
+                    // record from a simulated source starting at the
+                    // current map center, so the follow camera and the
+                    // staged track begin where the user is looking.
                     debugSourceFactory: _debugRecording
                         ? () => SimulatedPositionSource(
                               startLat:
@@ -2159,14 +2167,15 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                                   _mapController.camera.center.longitude,
                             )
                         : null,
-                    // The camera press is offered only with a position to
-                    // tag the photo with and the photos feature on; on a
-                    // replay-less map without a fix there is nothing to
-                    // tag, so the button stays off rather than failing.
-                    // Desktop never offers it either: the photo capture
-                    // source is unsupported where there is no location
-                    // plugin.
-                    onTakePhoto: (widget.locationSupported &&
+                    // The camera press is offered only on photo platforms
+                    // (Android) with a position to tag the photo with and
+                    // the photos feature on; on a replay-less map without
+                    // a fix there is nothing to tag, so the button stays
+                    // off rather than failing. Desktop Linux never offers
+                    // it even with a GeoClue fix: photos are Android-only
+                    // by decision.
+                    onTakePhoto: (widget.photosSupported &&
+                            widget.locationSupported &&
                             _photoPosition != null &&
                             widget.model.photosEnabled)
                         ? _takePhoto

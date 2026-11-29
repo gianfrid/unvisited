@@ -227,14 +227,14 @@ class MapControlPill extends StatelessWidget {
 ///
 /// The record slot only shows once a session could actually start: the
 /// page passes [gpsWorking] (a real fix arrived via its silent poll or a
-/// locate) — a record button on a GPS-less platform would be a dead
+/// locate) — a record button on a source-less platform would be a dead
 /// button. The exception is desktop debug recording ([debugRecording]):
-/// there the platform has no location plugin at all, but the Settings
-/// switch opts into sessions from a simulated source
-/// ([debugSourceFactory]), so the slot shows without a fix. While a
-/// session runs the slot holds Pause; once paused it reads Resume and a
-/// Stop action appears before it, asking the track's name before it
-/// finalizes (discarding from the same dialog is two-step, confirmed).
+/// on desktop Linux the Settings switch opts into sessions from a
+/// simulated source ([debugSourceFactory]) instead of GeoClue, so the
+/// slot shows without a fix. While a session runs the slot holds Pause;
+/// once paused it reads Resume and a Stop action appears before it,
+/// asking the track's name before it finalizes (discarding from the same
+/// dialog is two-step, confirmed).
 ///
 /// The camera action rides the same gate: with no fix there is nothing to
 /// tag a photo with, so the button would be a dead one. It stays while a
@@ -255,15 +255,15 @@ class RecordCluster extends StatefulWidget {
   /// True once a real position fix has arrived on this device.
   final bool gpsWorking;
 
-  /// True when desktop debug recording is active (no location plugin on
-  /// this platform + the Settings switch on): the record slot shows
-  /// without a real fix and sessions record from [debugSourceFactory].
+  /// True when desktop debug recording is active (desktop Linux + the
+  /// Settings switch on): the record slot shows without a real fix and
+  /// sessions record from [debugSourceFactory] instead of GeoClue.
   final bool debugRecording;
 
   /// Builds the simulated position source a debug session records from.
-  /// Null where the platform has a real location source (or the switch is
-  /// off) — then the session uses the platform source and runs the
-  /// permission gate.
+  /// Null where the real location source is used (or the switch is off) —
+  /// then the session uses the platform source and runs the permission
+  /// gate.
   final PositionSource Function()? debugSourceFactory;
 
   /// The camera action; null hides the button (a platform without a
@@ -289,8 +289,9 @@ class RecordClusterState extends State<RecordCluster> {
       unawaited(widget.model.requestPostNotifications());
     }
     // Desktop debug recording injects the simulated source and skips the
-    // geolocator permission gate (there is no plugin to ask); everywhere
-    // else the gate runs and the platform's own source is used.
+    // permission gate (the switch is the opt-in); everywhere else the
+    // gate runs (geolocator's prompt, or the GeoClue polkit ask on Linux)
+    // and the platform's own source is used.
     final factory = widget.debugSourceFactory;
     final staged = await widget.model.startRecording(
       source: factory?.call(),

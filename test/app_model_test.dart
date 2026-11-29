@@ -19,11 +19,14 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geoclue/geoclue.dart' show GeoClueLocation;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:unvisited/debug_log.dart';
 import 'package:unvisited/l10n/app_strings.dart';
 import 'package:unvisited/host_channel.dart';
 import 'package:unvisited/storage/track_store.dart';
+import 'package:unvisited/recording/geoclue_position_source.dart'
+    show GeoclueLocateException, GeoclueLocateFailure;
 import 'package:unvisited/recording/position_source.dart'
     show PositionFix;
 import 'package:unvisited/recording/staging_gpx.dart'
@@ -125,9 +128,15 @@ void main() {
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('unvisited-store');
-    // The GeoClue probe is pinned off: tests run on a Linux host and must
-    // never touch the real system bus.
-    model = AppModel(TrackStore(root), geoclueProbe: () async => false);
+    // The GeoClue probe/locate are pinned off: tests run on a Linux host
+    // and must never touch the real system bus.
+    model = AppModel(
+      TrackStore(root),
+      geoclueProbe: () async => false,
+      geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+          throw const GeoclueLocateException(GeoclueLocateFailure.noService),
+      linuxGeoclue: false,
+    );
   });
 
   tearDown(() {
@@ -372,6 +381,78 @@ void main() {
     // the silent (startup) path must simply yield no position.
     expect(await model.currentPosition(prompt: false), isNull);
     expect(await model.currentPosition(prompt: true), isNull);
+  });
+
+  // The tests run on a Linux host, so with no geolocator mock the locate
+  // dispatches to the GeoClue path; the pinned geoclueLocate keeps it off
+  // the real system bus.
+  test('locate on the Linux host never prompts silently', () async {
+    final geoclueModel = AppModel(
+      TrackStore(root),
+      linuxGeoclue: true,
+      geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+          throw const GeoclueLocateException(GeoclueLocateFailure.noService),
+    );
+    await geoclueModel.load();
+    // The silent (startup) path must not start a GeoClue client — that is
+    // where the polkit prompt happens — so it reports "not granted"
+    // without any ask (and without ever calling the locate impl).
+    final silent = await geoclueModel.locate(prompt: false);
+    expect(silent.position, isNull);
+    expect(silent.failure, LocationFailure.permissionDenied);
+    expect(await geoclueModel.currentPosition(prompt: false), isNull);
+  });
+
+  test('locate on the Linux host maps a missing geoclue service', () async {
+    final geoclueModel = AppModel(
+      TrackStore(root),
+      linuxGeoclue: true,
+      geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+          throw const GeoclueLocateException(GeoclueLocateFailure.noService),
+    );
+    await geoclueModel.load();
+    final asked = await geoclueModel.locate(prompt: true);
+    expect(asked.position, isNull);
+    expect(asked.failure, LocationFailure.serviceDisabled);
+  });
+
+  test('locate on the Linux host succeeds through a geoclue fix', () async {
+    final geoclueModel = AppModel(
+      TrackStore(root),
+      linuxGeoclue: true,
+      geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+          GeoClueLocation(
+        latitude: 45.4642,
+        longitude: 9.19,
+        accuracy: 8,
+        timestamp: DateTime.now().toUtc(),
+      ),
+    );
+    await geoclueModel.load();
+    final result = await geoclueModel.locate(prompt: true);
+    expect(result.failure, isNull);
+    expect(result.position!.latitude, closeTo(45.4642, 1e-9));
+    expect(result.position!.longitude, closeTo(9.19, 1e-9));
+    // The fix is persisted like a geolocator one.
+    expect(geoclueModel.savedPosition!.latitude, closeTo(45.4642, 1e-9));
+  });
+
+  test('locate on the Linux host rejects a stale geoclue fix', () async {
+    final geoclueModel = AppModel(
+      TrackStore(root),
+      linuxGeoclue: true,
+      geoclueLocate: ({Duration timeout = const Duration(seconds: 10)}) async =>
+          GeoClueLocation(
+        latitude: 45.4642,
+        longitude: 9.19,
+        accuracy: 8,
+        timestamp: DateTime.now().subtract(const Duration(minutes: 5)).toUtc(),
+      ),
+    );
+    await geoclueModel.load();
+    final result = await geoclueModel.locate(prompt: true);
+    expect(result.position, isNull);
+    expect(result.failure, LocationFailure.unavailable);
   });
 
   group('bulk visibility', () {

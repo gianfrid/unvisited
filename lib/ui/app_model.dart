@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
+import 'package:geoclue/geoclue.dart' show GeoClueLocation;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -30,6 +31,8 @@ import '../road/road_format.dart' show RoadFormatException;
 import '../road/road_coverage.dart';
 import '../road/road_matcher.dart';
 import '../road/road_store.dart';
+import '../recording/geoclue_position_source.dart'
+    show GeoclueLocateException, GeoclueLocateFailure, GeocluePositionSource;
 import '../recording/position_source.dart' show PositionSource;
 import '../recording/recording_session.dart' show RecordingSession;
 import '../storage/track_store.dart';
@@ -43,7 +46,8 @@ import 'track_colors.dart' show defaultTintKey, explorationTints;
 /// Why a position could not be obtained; each maps to a message that
 /// tells the user what to do about it.
 enum LocationFailure {
-  /// No location plugin on this platform (desktop Linux, test runs).
+  /// No location could be obtained at all (no plugin on the platform,
+  /// a broken setup, or no fix in time).
   unavailable,
 
   /// Location services (GPS) are switched off system-wide.
@@ -120,7 +124,10 @@ class AppModel extends ChangeNotifier {
     PhotoSource? photoSource,
     PositionSource Function()? positionSourceFactory,
     Future<bool> Function()? geoclueProbe,
-  }) : photoSource = photoSource ?? defaultPhotoSource() {
+    this._geoclueLocate,
+    bool? linuxGeoclue,
+  })  : photoSource = photoSource ?? defaultPhotoSource(),
+        _linuxGeoclue = linuxGeoclue ?? Platform.isLinux {
     imports = ImportCoordinator(
       store: store,
       roadMatcher: () => _roadMatcher,
@@ -131,11 +138,12 @@ class AppModel extends ChangeNotifier {
       imports: imports,
       onChanged: _catalogDataChanged,
       // Tests may inject the geolocator-backed source and pin the GeoClue
-      // probe off: they run on a Linux host but mock the geolocator
+      // probe/locate off: they run on a Linux host but mock the geolocator
       // channel and must stay off the real system bus; production
-      // defaults to the real platform's source and probe.
+      // defaults to the real platform's source, probe and locate.
       platformSource: positionSourceFactory ?? defaultPositionSource,
       geoclueProbe: geoclueProbe,
+      linuxGeoclue: _linuxGeoclue,
     );
     player = PlaybackController(store: store, onChanged: notifyListeners);
   }
@@ -147,6 +155,19 @@ class AppModel extends ChangeNotifier {
   /// and a graceful failure everywhere else — only the Android camera
   /// button can call it.
   final PhotoSource photoSource;
+
+  /// The one-shot GeoClue locate on desktop Linux; null is the real
+  /// D-Bus call, tests pin a fake so the suite never touches the system
+  /// bus.
+  final Future<GeoClueLocation> Function({Duration timeout})? _geoclueLocate;
+
+  /// Whether this platform's location path is GeoClue2 over D-Bus (desktop
+  /// Linux) rather than geolocator — geolocator 14 does register a Linux
+  /// endpoint, but it presents the package name as the polkit desktop id
+  /// and never asks permission up front, so on Linux we run our own
+  /// GeoClue client with the shipped desktop entry's id. Tests run on a
+  /// Linux host but exercise the geolocator path, so they pass false.
+  final bool _linuxGeoclue;
 
   /// The import concern: every import path collapses onto one helper
   /// (store + roads + point-cache + summary choreography).
@@ -878,7 +899,18 @@ class AppModel extends ChangeNotifier {
   ///
   /// [prompt] decides whether the user may be asked for permission. The
   /// startup path must never prompt; the locate button prompts freely.
+  ///
+  /// On desktop Linux the locate is a one-shot GeoClue fix
+  /// ([_locateGeoclue]) — the polkit agent's prompt is the Linux
+  /// permission ask; everywhere else geolocator serves the request.
   Future<LocateResult> locate({required bool prompt}) async {
+    if (_linuxGeoclue) return _locateGeoclue(prompt: prompt);
+    return _locateGeolocator(prompt: prompt);
+  }
+
+  /// The geolocator-backed locate (Android and the other plugin
+  /// platforms).
+  Future<LocateResult> _locateGeolocator({required bool prompt}) async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         DebugLog.instance.warn('locate: location service disabled');
@@ -928,11 +960,59 @@ class AppModel extends ChangeNotifier {
       notifyListeners();
       return LocateResult.success(pos);
     } catch (_) {
-      // No host implementation (desktop/test runs), a broken plugin
-      // setup, or a decode error: degrade to "no location". Error and
-      // Exception alike — the platform channel surfaces both.
+      // A broken plugin setup or a decode error: degrade to "no
+      // location". Error and Exception alike — the platform channel
+      // surfaces both.
       DebugLog.instance.warn('locate: unavailable (exception)');
       return const LocateResult.failure(LocationFailure.unavailable);
+    }
+  }
+
+  /// The desktop Linux locate: a one-shot GeoClue fix. A silent attempt
+  /// (the startup poll) never starts a client — starting one is where
+  /// the polkit agent prompts, and the startup path must never prompt —
+  /// so it reports "not granted" without touching D-Bus; the Locate
+  /// action's prompt path runs the real ask. The stale-fix rule is the
+  /// same as geolocator's: GeoClue can serve a cached fix too.
+  Future<LocateResult> _locateGeoclue({required bool prompt}) async {
+    if (!prompt) {
+      DebugLog.instance.info('locate: silent, no geoclue ask');
+      return const LocateResult.failure(LocationFailure.permissionDenied);
+    }
+    try {
+      final location = await (_geoclueLocate ??
+              GeocluePositionSource.currentLocation)(
+        timeout: _locateTimeout,
+      );
+      final stamp = location.timestamp?.toUtc();
+      final fixAge =
+          stamp == null ? null : DateTime.now().toUtc().difference(stamp);
+      if (fixAge != null && fixAge > freshFixMaxAge) {
+        DebugLog.instance.warn(
+          'locate: stale fix rejected (age ${fixAge.inSeconds}s)',
+        );
+        return const LocateResult.failure(LocationFailure.unavailable);
+      }
+      final pos = LatLng(location.latitude, location.longitude);
+      DebugLog.instance.info(
+        'locate: fix ${pos.latitude.toStringAsFixed(6)},${pos.longitude.toStringAsFixed(6)}'
+        ' age=${fixAge?.inMilliseconds}ms acc=${location.accuracy.toStringAsFixed(1)}',
+      );
+      await store.savePosition(location.latitude, location.longitude);
+      notifyListeners();
+      return LocateResult.success(pos);
+    } on GeoclueLocateException catch (e) {
+      switch (e.failure) {
+        case GeoclueLocateFailure.noService:
+          DebugLog.instance.warn('locate: no geoclue service on the bus');
+          return const LocateResult.failure(LocationFailure.serviceDisabled);
+        case GeoclueLocateFailure.denied:
+          DebugLog.instance.warn('locate: geoclue denied (polkit agent)');
+          return const LocateResult.failure(LocationFailure.permissionDenied);
+        case GeoclueLocateFailure.other:
+          DebugLog.instance.warn('locate: geoclue unavailable (timeout/error)');
+          return const LocateResult.failure(LocationFailure.unavailable);
+      }
     }
   }
 

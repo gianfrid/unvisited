@@ -4123,12 +4123,13 @@ void main() {
   Future<AppModel> pumpMap(
     WidgetTester tester, {
     bool locationSupported = true,
+    bool linuxGeoclue = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1200, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final root = createRoot();
     final cache = createCache();
-    final model = await createModel(root);
+    final model = await createModel(root, null, linuxGeoclue);
     await tester.pumpWidget(
       MaterialApp(
         home: MapPage(
@@ -4136,6 +4137,9 @@ void main() {
           cacheDir: cache,
           versionFuture: Future.value('2026-11-12 12:00'),
           locationSupported: locationSupported,
+          // Tests run on a Linux host but exercise the Android feature
+          // set through channel mocks, so photos default on here.
+          photosSupported: true,
         ),
       ),
     );
@@ -4252,9 +4256,9 @@ void main() {
   });
 
   testWidgets('locate is not offered where the platform has no location '
-      'plugin', (tester) async {
-    // Desktop Linux: geolocator has no implementation, so the action could
-    // only ever fail.
+      'source', (tester) async {
+    // locationSupported: false (only reachable in tests now — every
+    // shipped platform has a source): the action could only ever fail.
     await pumpMap(tester, locationSupported: false);
 
     expect(find.text('Locate'), findsNothing);
@@ -4266,6 +4270,26 @@ void main() {
     );
     // The rest of the toolbar is untouched.
     expect(find.text('Import'), findsOneWidget);
+  });
+
+  testWidgets('on desktop Linux a locate tap reports a missing geoclue '
+      'service', (tester) async {
+    // The Linux GeoClue path on (no geolocator mock): the locate goes to
+    // GeoClue, whose pinned-off fake says "no service" — the toast must
+    // say what to fix instead of a dead button.
+    await pumpMap(tester, locationSupported: true, linuxGeoclue: true);
+    expect(find.text('Locate'), findsOneWidget);
+
+    await tester.tap(find.text('Locate'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      find.text('Location services are off — turn them on to locate'),
+      findsOneWidget,
+    );
+    // No fix arrived, so the Record button stays hidden.
+    expect(find.text('Record'), findsNothing);
   });
 
   testWidgets('no fix yet means no Record button; a later fix reveals it', (
