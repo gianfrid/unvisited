@@ -24,6 +24,7 @@ dependencies:
 
   cupertino_ui: any
   material_ui: any
+  geoclue: ^0.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

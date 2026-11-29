@@ -7,6 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import '../host_channel.dart';
 import '../recording/android_position_source.dart'
     show AndroidPositionSource;
+import '../recording/geoclue_position_source.dart'
+    show GeocluePositionSource;
 import '../recording/position_source.dart' show PositionSource;
 import '../recording/recording_session.dart';
 import '../recording/staging_gpx.dart'
@@ -14,6 +16,45 @@ import '../recording/staging_gpx.dart'
 import '../storage/track_store.dart';
 import 'import_coordinator.dart' show ImportCoordinator;
 import 'recording_live.dart';
+
+/// The platform's own position source for a session started without an
+/// injected one: GeoClue2 over D-Bus on desktop Linux (geolocator ships no
+/// Linux implementation), geolocator's foreground-service stream on
+/// Android and the other geolocator platforms.
+PositionSource defaultPositionSource() => Platform.isLinux
+    ? GeocluePositionSource()
+    : const AndroidPositionSource();
+
+/// The while-in-use gate ahead of a session start: geolocator's permission
+/// flow wherever the plugin exists (Android and the other geolocator
+/// platforms — and the mocked channel in tests). geolocator ships no Linux
+/// implementation, so there the gate is starting a GeoClue client
+/// ([GeocluePositionSource.probe]) — the polkit agent's prompt is the
+/// Linux permission ask. Either way the gate fails closed: a session is
+/// never half-started with no source to feed it (broken setups included).
+///
+/// [geoclueProbe] overrides the GeoClue probe — the test seam that keeps
+/// the offline test run off the host's real system bus.
+Future<bool> locationPermissionGate({
+  Future<bool> Function()? geoclueProbe,
+}) async {
+  try {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    return permission != LocationPermission.denied &&
+        permission != LocationPermission.deniedForever;
+  } on MissingPluginException {
+    if (Platform.isLinux) {
+      return (geoclueProbe ?? GeocluePositionSource.probe)();
+    }
+    return false;
+  } catch (_) {
+    // A broken plugin setup: fail closed.
+    return false;
+  }
+}
 
 /// The recording concern of the app model: the session lifecycle
 /// (start/stop-with-name/pause/resume), staging under `recording/`,
@@ -26,11 +67,24 @@ class RecordingController {
     required this.store,
     required this.imports,
     required this.onChanged,
-  });
+    PositionSource Function()? platformSource,
+    this._geoclueProbe,
+  }) : _platformSource = platformSource ?? defaultPositionSource;
 
   final TrackStore store;
   final ImportCoordinator imports;
   final void Function() onChanged;
+
+  /// The source a session consumes when none is injected: the platform's
+  /// own (see [defaultPositionSource]). Tests inject the geolocator-backed
+  /// source — they run on a Linux host but mock the geolocator channel, so
+  /// they exercise the Android path.
+  final PositionSource Function() _platformSource;
+
+  /// The GeoClue probe override for [locationPermissionGate] — null in
+  /// production (the real probe), pinned in tests so they never touch the
+  /// host's system bus.
+  final Future<bool> Function()? _geoclueProbe;
 
   /// The live recording session, or null. The map's HUD chip reads this.
   RecordingSession? _recording;
@@ -51,34 +105,21 @@ class RecordingController {
   void notifyRecordingFix() => recordingLive.notify();
 
   /// Starts recording: the while-in-use permission is requested up front
-  /// (same flow as the locate attempt — a session is never started from the
-  /// background), the engine consumes the Android source, and fixes
-  /// stage into `<app root>/recording/<start timestamp>.gpx` as they
-  /// arrive. Returns the staged file's name, or null when the
-  /// user declined (or no host plugin answers — widget tests run here).
-  /// Desktop runs reach this only through the Settings "Debug recording"
-  /// switch, which injects a simulated source with the gate below skipped
-  /// (`permissionGate: false`); otherwise the Record action stays hidden
-  /// where the platform has no location support — Linux ships no real
-  /// location source, only the debug simulation.
+  /// (same flow as the locate attempt — a session is never started from
+  /// the background), the engine consumes the platform's source (see
+  /// [defaultPositionSource]), and fixes stage into
+  /// `<app root>/recording/<start timestamp>.gpx` as they arrive. Returns
+  /// the staged file's name, or null when the user declined (or no host
+  /// plugin answers — widget tests run here). On desktop Linux the gate
+  /// is a GeoClue client-start probe (the polkit agent's ask); the Settings
+  /// "Debug recording" switch instead injects a simulated source with the
+  /// gate skipped (`permissionGate: false`).
   Future<String?> startRecording(
       {PositionSource? source, bool permissionGate = true}) async {
     if (_recording != null) return null; // One at a time.
-    if (permissionGate) {
-      try {
-        var permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          return null;
-        }
-      } catch (_) {
-        // No host plugin (widget tests, a broken setup): the gate fails
-        // closed instead of half-starting a session nobody can feed.
-        return null;
-      }
+    if (permissionGate &&
+        !await locationPermissionGate(geoclueProbe: _geoclueProbe)) {
+      return null;
     }
     final start = DateTime.now();
     final recordingDir = Directory(
@@ -96,7 +137,7 @@ class RecordingController {
     );
     _recording = session;
     _recordingFile = file;
-    session.start(source ?? const AndroidPositionSource());
+    session.start(source ?? _platformSource());
     onChanged();
     return file.uri.pathSegments.last;
   }

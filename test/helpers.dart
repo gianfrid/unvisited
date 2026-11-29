@@ -13,6 +13,7 @@ import 'package:unvisited/import/gpx_parser.dart';
 import 'package:unvisited/import/fit_parser.dart';
 import 'package:unvisited/models/track.dart';
 import 'package:unvisited/photos/photo_source.dart';
+import 'package:unvisited/recording/android_position_source.dart';
 import 'package:unvisited/recording/position_source.dart'
     show PositionFix, PositionSource;
 import 'package:unvisited/storage/track_store.dart';
@@ -72,6 +73,12 @@ Future<AppModel> createModel([Directory? root, PhotoSource? photoSource]) async 
   final model = AppModel(
     TrackStore(root ?? createRoot()),
     photoSource: photoSource,
+    // Tests run on a Linux host but exercise the geolocator path through
+    // channel mocks, so the model's platform source is the Android one,
+    // and the GeoClue probe is pinned off (the suite stays off the real
+    // system bus).
+    positionSourceFactory: () => const AndroidPositionSource(),
+    geoclueProbe: () async => false,
   );
   await model.load();
   return model;
