@@ -242,8 +242,8 @@ abstract class AppStrings {
   String get debugLogSaved;
 
   // Debug recording (desktop Linux dev aid): the Settings switch that
-  // shows the Record action with a simulated position source where the
-  // platform has no location plugin.
+  // records from a simulated position source instead of the system
+  // location (GeoClue).
   String get debugRecording;
   String get debugRecordingSubtitle;
 

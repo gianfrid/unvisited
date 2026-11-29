@@ -738,9 +738,8 @@ class AppModel extends ChangeNotifier {
   }
 
   /// Whether desktop debug recording is on (Settings -> "Debug
-  /// recording", default off): where the platform has no location plugin,
-  /// the Record action is then shown and sessions run from a simulated
-  /// position source.
+  /// recording", default off): on desktop Linux sessions then run from a
+  /// simulated position source instead of GeoClue.
   bool get debugRecording => store.debugRecording;
 
   /// Saves the debug-recording switch; the map rebuilds via the usual
