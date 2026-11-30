@@ -8,9 +8,6 @@ while-in-use) covers Locate and Record there, storage moves under
 `~/Library`, and the runner needs its location usage key + sandbox off.
 Photos stay Android-only by decision.
 
-- `macos-dart-glue` — macOS storage/cache roots in `main.dart`, a
-  geolocator `PositionSource` for macOS behind `defaultPositionSource`,
-  compass stream gated to the platforms flutter_compass ships
 - `macos-runner` — macOS runner config: `NSLocationUsageDescription` in
   Info.plist, app sandbox off in both entitlements (bundle id and the
   appiconset already exist)
