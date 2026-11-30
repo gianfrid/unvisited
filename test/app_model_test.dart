@@ -147,6 +147,15 @@ void main() {
     root.deleteSync(recursive: true);
   });
 
+  /// An extra model on the same root, disposed with the test: a loaded
+  /// model re-opens the stored region file, and on Windows that open
+  /// handle would block deleting the root in tearDown (errno 32).
+  AppModel newModel() {
+    final m = AppModel(TrackStore(root));
+    addTearDown(m.dispose);
+    return m;
+  }
+
   Directory stageDir() {
     final dir = Directory('${root.path}${Platform.pathSeparator}inbox')
       ..createSync(recursive: true);
@@ -285,14 +294,14 @@ void main() {
     expect(model.trackTint, 'blue');
     expect(model.zoomSliderSide, 'left');
 
-    final reloaded = AppModel(TrackStore(root));
+    final reloaded = newModel();
     await reloaded.load();
     expect(reloaded.trackTint, 'blue');
     expect(reloaded.zoomSliderSide, 'left');
 
     // A preference is not track data: the settings survive deleteAll.
     await reloaded.deleteAll();
-    final after = AppModel(TrackStore(root));
+    final after = newModel();
     await after.load();
     expect(after.trackTint, 'blue');
     expect(after.zoomSliderSide, 'left');
@@ -346,14 +355,14 @@ void main() {
       expect(model.language, 'it');
       expect(model.locale, const Locale('it'));
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.language, 'it');
       expect(reloaded.locale, const Locale('it'));
 
       // A preference, not track data.
       await reloaded.deleteAll();
-      final after = AppModel(TrackStore(root));
+      final after = newModel();
       await after.load();
       expect(after.language, 'it');
 
@@ -377,7 +386,7 @@ void main() {
     expect(model.savedPosition!.latitude, closeTo(48.8584, 1e-9));
     expect(model.savedPosition!.longitude, closeTo(2.2945, 1e-9));
 
-    final reloaded = AppModel(TrackStore(root));
+    final reloaded = newModel();
     await reloaded.load();
     expect(reloaded.savedPosition!.latitude, closeTo(48.8584, 1e-9));
 
@@ -985,7 +994,7 @@ void main() {
       expect(walk.unlockedWays.keys.single, '1001');
 
       // The choice survives a restart: it lives in the index.
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.roadsName, 'berlin.unvisited-roads');
       expect(reloaded.roadStore, isNotNull);
@@ -1085,7 +1094,7 @@ void main() {
       );
       stored.deleteSync(); // vanished between runs (external deletion)
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
 
       expect(reloaded.roadsName, isNull);
@@ -1111,10 +1120,10 @@ void main() {
       expect(model.themeModeValue, ThemeMode.dark);
 
       // Recreate model to verify persistence
-      final newModel = AppModel(TrackStore(root));
-      await newModel.load();
-      expect(newModel.themeMode, 'dark');
-      expect(newModel.themeModeValue, ThemeMode.dark);
+      final reloaded = newModel();
+      await reloaded.load();
+      expect(reloaded.themeMode, 'dark');
+      expect(reloaded.themeModeValue, ThemeMode.dark);
     });
 
     test('maps string values to ThemeMode correctly', () {
@@ -1135,7 +1144,7 @@ void main() {
       await model.setTileLayer('cycle');
       expect(model.tileLayer, 'cycle');
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.tileLayer, 'cycle');
 
@@ -1154,7 +1163,7 @@ void main() {
       await model.setMapRotation('course');
       expect(model.mapRotation, 'course');
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.mapRotation, 'course');
 
@@ -1167,7 +1176,7 @@ void main() {
           '${root.path}${Platform.pathSeparator}index.json';
       await File(indexFile).writeAsString(
           '{"settings": {"mapRotation": "compass"}, "tracks": []}');
-      final legacyCompass = AppModel(TrackStore(root));
+      final legacyCompass = newModel();
       await legacyCompass.load();
       expect(legacyCompass.mapRotation, 'course');
     });
@@ -1177,13 +1186,13 @@ void main() {
           '${root.path}${Platform.pathSeparator}index.json';
       await File(indexFile).writeAsString(
           '{"settings": {"mapRotation": "on"}, "tracks": []}');
-      final legacyOn = AppModel(TrackStore(root));
+      final legacyOn = newModel();
       await legacyOn.load();
       expect(legacyOn.mapRotation, 'course');
 
       await File(indexFile).writeAsString(
           '{"settings": {"mapRotation": "off"}, "tracks": []}');
-      final legacyOff = AppModel(TrackStore(root));
+      final legacyOff = newModel();
       await legacyOff.load();
       expect(legacyOff.mapRotation, 'north');
     });
@@ -1204,7 +1213,7 @@ void main() {
       DebugLog.instance.info('hello');
       expect(DebugLog.instance.isEmpty, isFalse);
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.debugLogging, isTrue);
       expect(DebugLog.instance.enabled, isTrue);
@@ -1223,7 +1232,7 @@ void main() {
       await model.setDebugRecording(true);
       expect(model.debugRecording, isTrue);
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.debugRecording, isTrue);
 
@@ -1241,7 +1250,7 @@ void main() {
       await model.setKeepScreenOn(false);
       expect(model.keepScreenOn, isFalse);
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.keepScreenOn, isFalse);
 
@@ -1253,7 +1262,7 @@ void main() {
       await model.setKeepScreenOn(false);
       await model.deleteAll();
 
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.keepScreenOn, isFalse);
     });
@@ -1578,7 +1587,7 @@ void main() {
       // Color override keys by the anchor and survives a store reload.
       await model.setAggregateColor('blue');
       expect(model.selectedAggregateColor, 'blue');
-      final reloaded = AppModel(TrackStore(root));
+      final reloaded = newModel();
       await reloaded.load();
       expect(reloaded.store.aggregateColor(a), 'blue');
 
