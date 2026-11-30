@@ -390,6 +390,10 @@ class AppModel extends ChangeNotifier {
     } on FileSystemException {
       return RoadFileFailure.missing;
     }
+    // Close the previous region's handle before its stored copy is
+    // replaced: on Windows an open file cannot be deleted (errno 32), and
+    // adoptRoadFile deletes the old copy below.
+    setRoadFile(null);
     final storedPath = store.adoptRoadFile(pickedPath);
     notifyListeners();
     try {
@@ -409,8 +413,10 @@ class AppModel extends ChangeNotifier {
   /// state recorded on tracks survives: the corridors are materialized
   /// polylines in the catalog — exploration data, not cache.
   Future<void> removeRoadFile() async {
-    await store.clearRoadsFile();
+    // Close the handle before the stored copy is deleted: on Windows an
+    // open file cannot be deleted (errno 32).
     setRoadFile(null);
+    await store.clearRoadsFile();
   }
 
   /// Re-runs road matching for every stored track under the active region

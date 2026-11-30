@@ -8,13 +8,3 @@
   secrets + a signing/notary step in the workflow). Parked until signed
   macOS distribution is actually wanted; reopen then.
 
-## Windows CI green (residual 3)
-
-- `windows-ci-green` — after 8df83a5 the windows job has 3 failures left,
-  all "road data settings" tests, locked on `roads/a.unvisited-roads`:
-  a real production bug — `activateRoadFile`/`removeRoadFile` delete the
-  previous region's stored file (TrackStore.adoptRoadFile/clearRoadsFile)
-  while the model's RoadStore still holds it open; on Windows that delete
-  fails with errno 32. Fix: close the store (setRoadFile(null)) before the
-  file is deleted/replaced, and in the "gone from disk" test close before
-  simulating the external deletion.

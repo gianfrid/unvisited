@@ -1092,6 +1092,10 @@ void main() {
         '${root.path}${Platform.pathSeparator}roads'
         '${Platform.pathSeparator}a.unvisited-roads',
       );
+      // Close the model's handle first: on Windows an open file cannot be
+      // deleted (errno 32), and the scenario is the file vanishing between
+      // runs, i.e. with no store open.
+      model.setRoadFile(null);
       stored.deleteSync(); // vanished between runs (external deletion)
 
       final reloaded = newModel();
