@@ -1,12 +1,2 @@
 <!-- Open work lives here; completed items are deleted, not ticked. -->
 
-## macOS compatibility
-
-The app targets Android and desktop Linux; extend it to run on macOS
-(`flutter run -d macos`): geolocator's Apple implementation (CoreLocation,
-while-in-use) covers Locate and Record there, storage moves under
-`~/Library`, and the runner needs its location usage key + sandbox off.
-Photos stay Android-only by decision.
-
-- `macos-ci` — a macOS compile-check workflow (analyze + test + build)
-  since the Linux dev host cannot build the macOS target
