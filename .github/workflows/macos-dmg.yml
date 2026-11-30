@@ -1,0 +1,60 @@
+# macOS DMG, built on demand only: this workflow has no push/PR trigger —
+# run it from the Actions tab ("macOS DMG (manual)" → Run workflow). It
+# builds a release .app on a macOS runner, packs it with an /Applications
+# symlink into a drag-install DMG via hdiutil, and uploads the DMG as a
+# run artifact (14-day retention). It publishes nothing — the moving
+# `rolling` release stays the APK/AppImage channel.
+#
+# Signing: the project signs ad-hoc (CODE_SIGN_IDENTITY = "-"), so the
+# DMG is not Developer-ID signed or notarized and Gatekeeper will warn on
+# other Macs; distribution signing would need certificate secrets and is
+# out of scope here.
+name: macOS DMG (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-dmg
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - name: Read the version from pubspec.yaml
+        run: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/+.*//')
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Build release .app
+        run: |
+          flutter build macos --release \
+            --build-name "$VERSION" --build-number "${{ github.run_number }}"
+
+      - name: Pack the DMG (drag-install layout)
+        run: |
+          stage=$(mktemp -d)
+          cp -R build/macos/Build/Products/Release/UnVisited.app "$stage/"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "UnVisited" -srcfolder "$stage" \
+            -ov -format UDZO "unvisited-macos-$VERSION.dmg"
+          ls -lh "unvisited-macos-$VERSION.dmg"
+
+      - name: Upload the DMG as a run artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: unvisited-macos-${{ env.VERSION }}-dmg
+          path: unvisited-macos-${{ env.VERSION }}.dmg
+          retention-days: 14
