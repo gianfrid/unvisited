@@ -7,6 +7,7 @@
   distribution needs a Developer ID certificate + notarization (repo
   secrets + a signing/notary step in the workflow). Parked until signed
   macOS distribution is actually wanted; reopen then.
+
 ## Windows compatibility
 
 The app targets Android and desktop Linux/macOS; extend it to run on
@@ -17,9 +18,5 @@ storage moves under %APPDATA%/%LOCALAPPDATA%, and CI gains a windows job.
 The windows/ runner is already customized (binary/window name, icon from
 the SVG); MSIX packaging stays out of scope. Photos stay Android-only.
 
-- `windows-runner` — verify the windows/ runner needs no further config
-  (binary name, window title, icon and manifest already set)
-- `windows-docs` — SPEC/ARCHITECTURE/README/AGENTS updated for the Windows
-  target (recording via geolocator_windows, storage paths, run instructions)
 - `windows-ci` — a `windows` job in the Tests workflow (windows-latest:
   analyze + test + `flutter build windows --debug`)
