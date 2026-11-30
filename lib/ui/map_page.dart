@@ -243,13 +243,14 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// instead of sitting there as a dead button.
   bool _gpsWorking = false;
 
-  /// Whether desktop debug recording is active: desktop Linux (the only
-  /// platform where the Settings "Debug recording" row exists) with the
-  /// switch on. Then sessions run from a simulated position source
-  /// instead of GeoClue (see RecordCluster's `debugSourceFactory`) — the
-  /// override for machines without the geoclue service.
+  /// Whether desktop debug recording is active: a desktop platform (Linux
+  /// or macOS — the only ones where the Settings "Debug recording" row
+  /// exists) with the switch on. Then sessions run from a simulated
+  /// position source instead of the system location (GeoClue2 on Linux,
+  /// CoreLocation on macOS; see RecordCluster's `debugSourceFactory`) —
+  /// the override for machines without a usable location service.
   bool get _debugRecording =>
-      Platform.isLinux && widget.model.debugRecording;
+      (Platform.isLinux || Platform.isMacOS) && widget.model.debugRecording;
 
   /// How long the page waits before another silent fix attempt while
   /// [_gpsWorking] is still false: GPS may have been off or cold at

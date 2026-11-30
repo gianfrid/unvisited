@@ -676,7 +676,7 @@ class EnglishStrings extends AppStrings {
   String get debugRecording => 'Debug recording (desktop)';
   @override
   String get debugRecordingSubtitle =>
-      'Record from a simulated position instead of the system location (GeoClue); for development only';
+      'Record from a simulated position instead of the system location; for development only';
 
   @override
   String get deleteAllTracks => 'Delete all tracks';
@@ -1090,7 +1090,7 @@ class ItalianStrings extends AppStrings {
   String get debugRecording => 'Registrazione di debug (desktop)';
   @override
   String get debugRecordingSubtitle =>
-      'Registra da una posizione simulata invece della posizione di sistema (GeoClue); solo per sviluppo';
+      'Registra da una posizione simulata invece della posizione di sistema; solo per sviluppo';
 
   @override
   String get deleteAllTracks => 'Elimina tutte le tracce';

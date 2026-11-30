@@ -11,8 +11,6 @@ Photos stay Android-only by decision.
 - `macos-dart-glue` — macOS storage/cache roots in `main.dart`, a
   geolocator `PositionSource` for macOS behind `defaultPositionSource`,
   compass stream gated to the platforms flutter_compass ships
-- `macos-debug-recording` — the Settings "Debug recording" switch and its
-  simulated source offered on all desktop (Linux + macOS), not Linux-only
 - `macos-runner` — macOS runner config: `NSLocationUsageDescription` in
   Info.plist, app sandbox off in both entitlements (bundle id and the
   appiconset already exist)
