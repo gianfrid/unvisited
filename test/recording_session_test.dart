@@ -729,8 +729,10 @@ class _FileSink implements StageSink {
   }
 
   @override
-  void close() {
-    _pending.add(_iosink.close());
+  Future<void> close() {
+    final f = _iosink.close();
+    _pending.add(f);
+    return f;
   }
 
   Future<void> get done => Future.wait(_pending);

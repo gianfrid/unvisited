@@ -1033,5 +1033,9 @@ String contentHash(List<int> bytes) {
     hash ^= b;
     hash = (hash * prime) & 0xFFFFFFFFFFFFFFFF;
   }
-  return hash.toRadixString(16).padLeft(16, '0');
+  // The mask above is a no-op on Dart's signed 64-bit VM ints (and
+  // `toUnsigned(64)` wraps back to the signed value), so a negative hash
+  // would format as "-<hex>" (17 chars) — go through BigInt to format the
+  // 64 bits as unsigned hex, so the id is always 16 hex chars.
+  return BigInt.from(hash).toUnsigned(64).toRadixString(16).padLeft(16, '0');
 }

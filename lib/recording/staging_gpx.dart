@@ -20,14 +20,16 @@ import 'dart:io';
 /// Where the staged GPX bytes go. `dart:io`-backed for the app (slice 2
 /// wires the app root), in-memory for the unit tests — same code path.
 ///
-/// [flush] returns a [Future] and [finalize] awaits it: an un-awaited
-/// flush binds the underlying IOSink, and a `close()` arriving while the
-/// sink is bound throws (Bad state). The await is what keeps the loss
-/// window from outliving the finalize.
+/// [flush] and [close] return futures and [GpxStageWriter.finalize] awaits
+/// both: an un-awaited flush binds the underlying IOSink, and a `close()`
+/// arriving while the sink is bound throws (Bad state). Awaiting the close
+/// also means the file handle is released before the caller deletes the
+/// staged file — required on Windows, where deleting an open file fails
+/// (errno 32).
 abstract class StageSink {
   void write(String s);
   Future<void> flush();
-  void close();
+  Future<void> close();
 }
 
 /// A [StageSink] over a real file, the way the app wires it: the session
@@ -55,8 +57,10 @@ class FileStageSink implements StageSink {
   }
 
   @override
-  void close() {
-    _pending.add(_iosink.close());
+  Future<void> close() {
+    final f = _iosink.close();
+    _pending.add(f);
+    return f;
   }
 
   /// Completes once everything flushed so far has landed and the file is
@@ -80,7 +84,7 @@ class MemoryStageSink implements StageSink {
   Future<void> flush() async => flushes++;
 
   @override
-  void close() => closed = true;
+  Future<void> close() async => closed = true;
 }
 
 /// Writes a GPX 1.1 file incrementally: header + one open `<trkseg>` as
@@ -150,7 +154,10 @@ class GpxStageWriter {
     breakSegment();
     _sink.write('</trk>\n</gpx>\n');
     await _sink.flush();
-    _sink.close();
+    // Awaited: on Windows the file cannot be deleted while the sink's
+    // handle is still open, and the controller deletes the staged file
+    // right after stop().
+    await _sink.close();
   }
 
   bool _finalized = false;

@@ -60,6 +60,14 @@ void main() {
       expect(a, isNot(contentHash(fixture('eiffel_ride.tcx'))));
       expect(a.length, 16);
     });
+
+    test('always 16 lowercase hex chars, even when the hash is negative', () {
+      // The FNV-1a offset basis (the hash of empty input) is negative as a
+      // signed 64-bit int; the id must still be 16 unsigned hex chars.
+      expect(contentHash(const []), 'cbf29ce484222325');
+      expect(contentHash(fixture('morning_walk.gpx')),
+          matches(RegExp(r'^[0-9a-f]{16}$')));
+    });
   });
 
   group('full TrackStore round trip', () {

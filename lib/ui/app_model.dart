@@ -1454,6 +1454,10 @@ class AppModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    // Release the region file handle: on Windows an open file cannot be
+    // deleted, so a leaked RoadStore handle would block cleanup of the
+    // app root's roads/ copy.
+    _roadStore?.close();
     recorder.recordingLive.dispose();
     player.playbackLive.dispose();
     super.dispose();

@@ -90,6 +90,9 @@ Future<AppModel> createModel([
     linuxGeoclue: linuxGeoclue,
   );
   await model.load();
+  // Dispose with the test: AppModel.dispose releases the road store's file
+  // handle, which on Windows otherwise blocks deleting the temp root.
+  addTearDown(model.dispose);
   return model;
 }
 

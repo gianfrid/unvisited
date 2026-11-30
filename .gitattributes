@@ -1,0 +1,4 @@
+# Test fixtures must stay byte-identical on every checkout: Windows runners
+# default to core.autocrlf=true, which would rewrite the text fixtures
+# (GPX/TCX/KML/JSON road files) to CRLF and change their content hashes.
+test/fixtures/** -text
