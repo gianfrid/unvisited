@@ -229,9 +229,10 @@ class MapControlPill extends StatelessWidget {
 /// page passes [gpsWorking] (a real fix arrived via its silent poll or a
 /// locate) — a record button on a source-less platform would be a dead
 /// button. The exception is desktop debug recording ([debugRecording]):
-/// on desktop (Linux, macOS) the Settings switch opts into sessions from a
-/// simulated source ([debugSourceFactory]) instead of the system location,
-/// so the slot shows without a fix. While a session runs the slot holds Pause;
+/// on desktop (Linux, macOS, Windows) the Settings switch opts into
+/// sessions from a simulated source ([debugSourceFactory]) instead of the
+/// system location, so the slot shows without a fix. While a session runs
+/// the slot holds Pause;
 /// once paused it reads Resume and a Stop action appears before it,
 /// asking the track's name before it finalizes (discarding from the same
 /// dialog is two-step, confirmed).
@@ -255,10 +256,10 @@ class RecordCluster extends StatefulWidget {
   /// True once a real position fix has arrived on this device.
   final bool gpsWorking;
 
-  /// True when desktop debug recording is active (desktop Linux or macOS +
-  /// the Settings switch on): the record slot shows without a real fix and
-  /// sessions record from [debugSourceFactory] instead of the system
-  /// location source.
+  /// True when desktop debug recording is active (desktop Linux, macOS or
+  /// Windows + the Settings switch on): the record slot shows without a
+  /// real fix and sessions record from [debugSourceFactory] instead of the
+  /// system location source.
   final bool debugRecording;
 
   /// Builds the simulated position source a debug session records from.

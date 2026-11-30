@@ -17,9 +17,6 @@ storage moves under %APPDATA%/%LOCALAPPDATA%, and CI gains a windows job.
 The windows/ runner is already customized (binary/window name, icon from
 the SVG); MSIX packaging stays out of scope. Photos stay Android-only.
 
-- `windows-dart-glue` — Windows storage/cache roots in `main.dart`
-  (%APPDATA% / %LOCALAPPDATA%), the Debug recording switch on all desktop
-  (Linux + macOS + Windows)
 - `windows-runner` — verify the windows/ runner needs no further config
   (binary name, window title, icon and manifest already set)
 - `windows-docs` — SPEC/ARCHITECTURE/README/AGENTS updated for the Windows

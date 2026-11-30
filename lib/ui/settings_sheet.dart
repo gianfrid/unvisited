@@ -387,10 +387,11 @@ class SettingsSheet extends StatelessWidget {
                   // Debug recording: a desktop dev aid — with this on,
                   // sessions run from a simulated position source instead of
                   // the system location (GeoClue2 on Linux, CoreLocation on
-                  // macOS), e.g. on machines without a usable location
-                  // service. Desktop-only row (Linux + macOS): where a real
-                  // GPS exists (Android) recording needs no simulation.
-                  if (Platform.isLinux || Platform.isMacOS)
+                  // macOS, the Windows Location API on Windows), e.g. on
+                  // machines without a usable location service. Desktop-only
+                  // row (Linux, macOS, Windows): where a real GPS exists
+                  // (Android) recording needs no simulation.
+                  if (Platform.isLinux || Platform.isMacOS || Platform.isWindows)
                     ListTile(
                       dense: true,
                       title: Text(strings.debugRecording),

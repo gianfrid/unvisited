@@ -43,8 +43,8 @@ final bool locationSupportAvailable = true;
 
 /// App-private storage. Android: the host channel's `filesDir`.
 /// Desktop: macOS uses `~/Library/Application Support` (writable because the
-/// runner ships with the app sandbox off), Linux the XDG data home.
-/// Last resort: a local folder.
+/// runner ships with the app sandbox off), Windows `%APPDATA%` (roaming app
+/// data), Linux the XDG data home. Last resort: a local folder.
 Future<Directory> _resolveStorageRoot() async {
   try {
     final path = await hostChannel.invokeMethod<String>('getFilesDir');
@@ -62,6 +62,15 @@ Future<Directory> _resolveStorageRoot() async {
   if (Platform.isMacOS && home != null) {
     return Directory('$home/Library/Application Support/unvisited');
   }
+  if (Platform.isWindows) {
+    // Neither HOME nor XDG_DATA_HOME exists on Windows; the roaming app
+    // data dir is APPDATA (USERPROFILE fallback).
+    final appData = env['APPDATA'] ??
+        (env['USERPROFILE'] != null
+            ? '${env['USERPROFILE']}/AppData/Roaming'
+            : null);
+    if (appData != null) return Directory('$appData/unvisited');
+  }
   final dataHome =
       env['XDG_DATA_HOME'] ?? (home != null ? '$home/.local/share' : null);
   if (dataHome != null) return Directory('$dataHome/unvisited');
@@ -70,8 +79,8 @@ Future<Directory> _resolveStorageRoot() async {
 
 /// Cache directory for storing offline map tiles.
 /// Android: uses the app's cache directory.
-/// Desktop: macOS uses `~/Library/Caches`, Linux the XDG cache home.
-/// Last resort: a local folder.
+/// Desktop: macOS uses `~/Library/Caches`, Windows `%LOCALAPPDATA%`,
+/// Linux the XDG cache home. Last resort: a local folder.
 Future<Directory> _resolveCacheRoot() async {
   try {
     final path = await hostChannel.invokeMethod<String>('getCacheDir');
@@ -88,6 +97,14 @@ Future<Directory> _resolveCacheRoot() async {
   final home = env['HOME'];
   if (Platform.isMacOS && home != null) {
     return Directory('$home/Library/Caches/unvisited');
+  }
+  if (Platform.isWindows) {
+    // Local (non-roaming) app data holds the tile cache.
+    final localAppData = env['LOCALAPPDATA'] ??
+        (env['USERPROFILE'] != null
+            ? '${env['USERPROFILE']}/AppData/Local'
+            : null);
+    if (localAppData != null) return Directory('$localAppData/unvisited');
   }
   final cacheHome =
       env['XDG_CACHE_HOME'] ?? (home != null ? '$home/.cache' : null);

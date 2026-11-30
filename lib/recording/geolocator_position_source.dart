@@ -1,10 +1,11 @@
 /// The geolocator [PositionSource] for the platforms that are neither
 /// Android (which has its own foreground-service source,
 /// `AndroidPositionSource`) nor desktop Linux (GeoClue2 over D-Bus,
-/// `GeocluePositionSource`): macOS and the other geolocator platforms. On
-/// macOS geolocator_apple drives CoreLocation while-in-use — the Record
-/// action starts the session in the foreground and the stream lives
-/// exactly as long as the session's subscription, so nothing
+/// `GeocluePositionSource`): macOS, Windows and the other geolocator
+/// platforms. On macOS geolocator_apple drives CoreLocation while-in-use;
+/// on Windows geolocator_windows drives the Windows Location API. Either
+/// way the Record action starts the session in the foreground and the
+/// stream lives exactly as long as the session's subscription, so nothing
 /// location-related ever runs in the background (SPEC's recording rule;
 /// `allowBackgroundLocationUpdates` stays false).
 library;

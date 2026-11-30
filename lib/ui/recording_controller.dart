@@ -23,7 +23,8 @@ import 'recording_live.dart';
 /// injected one: GeoClue2 over D-Bus on desktop Linux (geolocator ships no
 /// Linux implementation), geolocator's foreground-service stream on
 /// Android, and plain geolocator on the remaining plugin platforms
-/// (CoreLocation while-in-use on macOS) via [GeolocatorPositionSource].
+/// (CoreLocation while-in-use on macOS, the Windows Location API on
+/// Windows) via [GeolocatorPositionSource].
 PositionSource defaultPositionSource() {
   if (Platform.isLinux) return GeocluePositionSource();
   if (Platform.isAndroid) return const AndroidPositionSource();
