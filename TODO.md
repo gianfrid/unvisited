@@ -1,5 +1,17 @@
 <!-- Open work lives here; completed items are deleted, not ticked. -->
 
+## macOS CI job (dispatch-only)
+
+- `macos-ci-job` — the `macos` job in the Tests workflow runs only on
+  manual dispatch (`if: github.event_name == 'workflow_dispatch'`): when it
+  gated pushes, hosted macOS runners queued past the job timeout and failed
+  the run ("job was not acquired by Runner of type hosted"), after earlier
+  runs had the queued job cancelled by the concurrency group. Release macOS
+  builds stay in the dispatch-only `macos-dmg.yml`. Re-enable the push gate
+  by dropping the `if` once hosted-MacOS queueing stops exceeding the job
+  timeout — measure queue time on a few dispatch runs first, and consider
+  pinning `macos-14`/`macos-13` over `macos-latest`.
+
 ## macOS distribution signing (parked — not now)
 
 - `macos-dmg-signing` — the manual "macOS DMG" workflow builds ad-hoc

@@ -4,12 +4,15 @@
 # stay opt-in via their dart-defines (TILE_SERVER_TESTS / GEOCLUE_SMOKE_TESTS)
 # and self-skip here — CI runners have no tile network or geoclue.
 #
-# Three jobs: `test` on the pinned Ubuntu image (the fast gate), `macos`
-# on a macOS runner and `windows` on a Windows runner, where the same
-# analyze/test run exercises the Platform.isMacOS / Platform.isWindows code
-# paths and the `flutter build ... --debug` step compile-checks that
-# desktop target (the Linux host cannot — no Xcode/MSVC). The release
-# pipeline lives separately in rolling.yml.
+# Two jobs gate pushes: `test` on the pinned Ubuntu image (the fast
+# gate) and `windows` on a Windows runner, where the same analyze/test run
+# exercises the Platform.isWindows code path and the
+# `flutter build ... --debug` step compile-checks that desktop target (the
+# Linux host cannot — no MSVC). The `macos` job runs only on manual
+# dispatch (workflow_dispatch) — hosted macOS queueing exceeded the job
+# timeout when it gated pushes — and release macOS builds live in
+# macos-dmg.yml, which is dispatch-only too. The release pipeline lives
+# separately in rolling.yml.
 name: Tests
 
 on:
@@ -39,7 +42,18 @@ jobs:
 
       - run: flutter test
 
+  # Dispatch-only since 2026-11-30: when this job gated pushes, hosted
+  # macOS runners sat in the queue longer than the job timeout and failed
+  # the run with "The job was not acquired by Runner of type hosted even
+  # after multiple attempts" (earlier runs had the queued job cancelled by
+  # the concurrency group above). Nothing in the job was wrong. On push/PR
+  # the `if` skips it before queuing; run it from the Actions tab to
+  # exercise the Platform.isMacOS code paths and the macOS compile check.
+  # Re-enabling the push gate: measure queue time on a few dispatch runs,
+  # consider pinning `macos-14`/`macos-13` over `macos-latest`, then drop
+  # the `if`.
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
