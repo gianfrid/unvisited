@@ -164,8 +164,15 @@ void main() {
     expect(model.importEpoch, 1);
     expect(model.lastImportedPoints, isNotEmpty);
     // Coordinates must come from the imported fixtures, not the Berlin
-    // start position.
-    expect(model.lastImportedPoints.first.latitude, isNot(52.52));
+    // start position. Import order follows the filesystem enumeration
+    // order, so assert on the set of points, not on the first element
+    // (morning_walk.gpx itself starts at the Berlin latitude 52.52).
+    expect(
+      model.lastImportedPoints.any(
+        (p) => (p.latitude - 48.8583).abs() < 1e-6,
+      ),
+      isTrue,
+    );
   });
 
   test('file picker on Android opens unfiltered and imports the gpx', () async {
