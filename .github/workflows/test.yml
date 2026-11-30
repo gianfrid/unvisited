@@ -1,0 +1,33 @@
+# Analyze + test gate: runs `flutter analyze` and the default (offline,
+# deterministic) `flutter test` on every push to `slop`, on pull requests,
+# and on manual dispatch. The live tile-server and GeoClue smoke checks
+# stay opt-in via their dart-defines (TILE_SERVER_TESTS / GEOCLUE_SMOKE_TESTS)
+# and self-skip here — CI runners have no tile network or geoclue.
+name: Tests
+
+on:
+  push:
+    branches: [slop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Pinned image: ubuntu-latest migrates to Ubuntu 26 on 2026-10-19.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - run: flutter analyze
+
+      - run: flutter test
