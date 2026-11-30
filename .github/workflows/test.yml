@@ -3,6 +3,12 @@
 # and on manual dispatch. The live tile-server and GeoClue smoke checks
 # stay opt-in via their dart-defines (TILE_SERVER_TESTS / GEOCLUE_SMOKE_TESTS)
 # and self-skip here — CI runners have no tile network or geoclue.
+#
+# Two jobs: `test` on the pinned Ubuntu image (the fast gate), and `macos`
+# on a macOS runner, where the same analyze/test run exercises the
+# Platform.isMacOS code paths and `flutter build macos --debug` compile-
+# checks the macOS target (the Linux hosts cannot — no Xcode). The release
+# pipeline lives separately in rolling.yml.
 name: Tests
 
 on:
@@ -31,3 +37,22 @@ jobs:
       - run: flutter analyze
 
       - run: flutter test
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - run: flutter analyze
+
+      - run: flutter test
+
+      # Ad-hoc signing is configured in the project, so no certificates
+      # are needed; this is the compile check of the macOS runner.
+      - run: flutter build macos --debug
