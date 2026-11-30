@@ -8,3 +8,13 @@
   secrets + a signing/notary step in the workflow). Parked until signed
   macOS distribution is actually wanted; reopen then.
 
+## Windows CI green (residual 2)
+
+- `windows-ci-green` — after 4710981 the windows job has 4 failures left,
+  all "road data settings" tests in app_model_test: their `reloaded =
+  AppModel(TrackStore(root))` models re-open the stored region file in
+  load() and are never disposed, so its handle blocks deleting the root
+  on Windows. Fix: dispose every inline model (helper with addTearDown).
+  Separately, the ubuntu test job flaked once (recording_controller_test
+  staged-dir assertion; 5/5 green locally, diff didn't touch it) — rerun
+  to confirm.
