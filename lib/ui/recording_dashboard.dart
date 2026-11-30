@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +25,21 @@ export 'follow_camera.dart' show nearestEquivalentRotation;
 // The rotation-mode display helpers (rotationModeName/rotationModeIcon)
 // live in `map_controls.dart` now: the toggle is the map pill's button,
 // not a chip button.
+
+/// The production compass stream factory: [FlutterCompass.events] on the
+/// platforms the plugin ships a native side for (Android, iOS). Everywhere
+/// else (desktop, web) the plugin's event channel errors with
+/// MissingPluginException when listened to — and there is no magnetometer
+/// stream there anyway — so the default is an empty stream, which the
+/// dashboard reads as "no compass reading" and answers by holding the last
+/// rotation. Tests override [RecordingDashboardState.compassEvents] with a
+/// fake and restore this.
+Stream<double?> defaultCompassEvents() {
+  if (Platform.isAndroid || Platform.isIOS) {
+    return FlutterCompass.events!.map((e) => e.heading);
+  }
+  return Stream<double?>.empty();
+}
 
 /// The recording dashboard: everything a running session shows. Extracted
 /// from `map_page.dart`'s state (which keeps the map, the fog overlay, the
@@ -127,10 +143,9 @@ class RecordingDashboardState extends State<RecordingDashboard>
   /// one is stale — hold the last rotation, never rotate on it.
   static const Duration gpsLossHold = Duration(seconds: 10);
 
-  /// Compass stream override for tests; production reads
-  /// [FlutterCompass.events].
-  static Stream<double?> Function() compassEvents =
-      () => FlutterCompass.events!.map((e) => e.heading);
+  /// Compass stream override for tests; production is [defaultCompassEvents]
+  /// (FlutterCompass.events where the plugin exists, empty elsewhere).
+  static Stream<double?> Function() compassEvents = defaultCompassEvents;
 
   @override
   void initState() {

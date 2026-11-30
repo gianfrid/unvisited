@@ -10,6 +10,7 @@ library;
 
 import 'package:geolocator/geolocator.dart';
 
+import 'geolocator_position_source.dart' show geolocatorPositionFix;
 import 'position_source.dart';
 
 /// Fixes flowing from geolocator with the Android foreground service's
@@ -52,17 +53,5 @@ class AndroidPositionSource implements PositionSource {
             setOngoing: true,
           ),
         ),
-      ).map(_toFix);
-
-  /// One geolocator fix through the engine's seam; geolocator packs the
-  /// same numbers the engine filters on (accuracy/speed/heading in SI).
-  static PositionFix _toFix(Position p) => PositionFix(
-        lat: p.latitude,
-        lon: p.longitude,
-        ele: p.altitude.isFinite ? p.altitude : null,
-        accuracy: p.accuracy.isFinite && p.accuracy >= 0 ? p.accuracy : null,
-        speed: p.speed.isFinite && p.speed >= 0 ? p.speed : null,
-        heading: p.heading.isFinite && p.heading >= 0 ? p.heading : null,
-        time: p.timestamp.toUtc(),
-      );
+      ).map(geolocatorPositionFix);
 }

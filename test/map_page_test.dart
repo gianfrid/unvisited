@@ -7,7 +7,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerScrollEvent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:file_picker/file_picker.dart'
     show
@@ -1661,8 +1660,7 @@ void main() {
       final compass = StreamController<double?>();
       RecordingDashboardState.compassEvents = () => compass.stream;
       addTearDown(() {
-        RecordingDashboardState.compassEvents =
-            () => FlutterCompass.events!.map((e) => e.heading);
+        RecordingDashboardState.compassEvents = defaultCompassEvents;
         compass.close();
       });
 
@@ -1709,8 +1707,7 @@ void main() {
       final compass = StreamController<double?>();
       RecordingDashboardState.compassEvents = () => compass.stream;
       addTearDown(() {
-        RecordingDashboardState.compassEvents =
-            () => FlutterCompass.events!.map((e) => e.heading);
+        RecordingDashboardState.compassEvents = defaultCompassEvents;
         compass.close();
       });
 
