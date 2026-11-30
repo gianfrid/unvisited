@@ -140,6 +140,10 @@ void main() {
   });
 
   tearDown(() {
+    // Dispose before deleting the root: the model's road store holds the
+    // region file open, and on Windows an open handle blocks deletion
+    // (errno 32).
+    model.dispose();
     root.deleteSync(recursive: true);
   });
 
