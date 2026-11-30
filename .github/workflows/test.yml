@@ -4,10 +4,11 @@
 # stay opt-in via their dart-defines (TILE_SERVER_TESTS / GEOCLUE_SMOKE_TESTS)
 # and self-skip here — CI runners have no tile network or geoclue.
 #
-# Two jobs: `test` on the pinned Ubuntu image (the fast gate), and `macos`
-# on a macOS runner, where the same analyze/test run exercises the
-# Platform.isMacOS code paths and `flutter build macos --debug` compile-
-# checks the macOS target (the Linux hosts cannot — no Xcode). The release
+# Three jobs: `test` on the pinned Ubuntu image (the fast gate), `macos`
+# on a macOS runner and `windows` on a Windows runner, where the same
+# analyze/test run exercises the Platform.isMacOS / Platform.isWindows code
+# paths and the `flutter build ... --debug` step compile-checks that
+# desktop target (the Linux host cannot — no Xcode/MSVC). The release
 # pipeline lives separately in rolling.yml.
 name: Tests
 
@@ -56,3 +57,23 @@ jobs:
       # Ad-hoc signing is configured in the project, so no certificates
       # are needed; this is the compile check of the macOS runner.
       - run: flutter build macos --debug
+
+  windows:
+    # windows-latest ships Visual Studio with the C++ workload, so the
+    # Windows runner build works out of the box.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - run: flutter analyze
+
+      - run: flutter test
+
+      # The compile check of the Windows runner (unpackaged output).
+      - run: flutter build windows --debug
