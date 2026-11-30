@@ -42,7 +42,9 @@ Future<void> main() async {
 final bool locationSupportAvailable = true;
 
 /// App-private storage. Android: the host channel's `filesDir`.
-/// Desktop (Linux dev runs): the XDG data home. Last resort: a local folder.
+/// Desktop: macOS uses `~/Library/Application Support` (writable because the
+/// runner ships with the app sandbox off), Linux the XDG data home.
+/// Last resort: a local folder.
 Future<Directory> _resolveStorageRoot() async {
   try {
     final path = await hostChannel.invokeMethod<String>('getFilesDir');
@@ -50,21 +52,26 @@ Future<Directory> _resolveStorageRoot() async {
       return Directory(path);
     }
   } on MissingPluginException {
-    // no host implementation (desktop run): fall through to XDG below
+    // no host implementation (desktop run): fall through to the platform
+    // default below
   } on PlatformException {
     // host error: fall through, storage choice is not fatal
   }
   final env = Platform.environment;
+  final home = env['HOME'];
+  if (Platform.isMacOS && home != null) {
+    return Directory('$home/Library/Application Support/unvisited');
+  }
   final dataHome =
-      env['XDG_DATA_HOME'] ??
-      (env['HOME'] != null ? '${env['HOME']}/.local/share' : null);
+      env['XDG_DATA_HOME'] ?? (home != null ? '$home/.local/share' : null);
   if (dataHome != null) return Directory('$dataHome/unvisited');
   return Directory('.unvisited'); // a last-resort folder next to the app
 }
 
 /// Cache directory for storing offline map tiles.
 /// Android: uses the app's cache directory.
-/// Desktop (Linux dev runs): uses XDG cache home. Last resort: a local folder.
+/// Desktop: macOS uses `~/Library/Caches`, Linux the XDG cache home.
+/// Last resort: a local folder.
 Future<Directory> _resolveCacheRoot() async {
   try {
     final path = await hostChannel.invokeMethod<String>('getCacheDir');
@@ -72,14 +79,18 @@ Future<Directory> _resolveCacheRoot() async {
       return Directory(path);
     }
   } on MissingPluginException {
-    // no host implementation (desktop run): fall through to XDG below
+    // no host implementation (desktop run): fall through to the platform
+    // default below
   } on PlatformException {
     // host error: fall through, storage choice is not fatal
   }
   final env = Platform.environment;
+  final home = env['HOME'];
+  if (Platform.isMacOS && home != null) {
+    return Directory('$home/Library/Caches/unvisited');
+  }
   final cacheHome =
-      env['XDG_CACHE_HOME'] ??
-      (env['HOME'] != null ? '${env['HOME']}/.cache' : null);
+      env['XDG_CACHE_HOME'] ?? (home != null ? '$home/.cache' : null);
   if (cacheHome != null) return Directory('$cacheHome/unvisited');
   return Directory('.unvisited_cache'); // a last-resort folder next to the app
 }

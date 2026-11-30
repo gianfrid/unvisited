@@ -9,6 +9,8 @@ import '../recording/android_position_source.dart'
     show AndroidPositionSource;
 import '../recording/geoclue_position_source.dart'
     show GeocluePositionSource;
+import '../recording/geolocator_position_source.dart'
+    show GeolocatorPositionSource;
 import '../recording/position_source.dart' show PositionSource;
 import '../recording/recording_session.dart';
 import '../recording/staging_gpx.dart'
@@ -20,10 +22,13 @@ import 'recording_live.dart';
 /// The platform's own position source for a session started without an
 /// injected one: GeoClue2 over D-Bus on desktop Linux (geolocator ships no
 /// Linux implementation), geolocator's foreground-service stream on
-/// Android and the other geolocator platforms.
-PositionSource defaultPositionSource() => Platform.isLinux
-    ? GeocluePositionSource()
-    : const AndroidPositionSource();
+/// Android, and plain geolocator on the remaining plugin platforms
+/// (CoreLocation while-in-use on macOS) via [GeolocatorPositionSource].
+PositionSource defaultPositionSource() {
+  if (Platform.isLinux) return GeocluePositionSource();
+  if (Platform.isAndroid) return const AndroidPositionSource();
+  return const GeolocatorPositionSource();
+}
 
 /// The while-in-use gate ahead of a session start: geolocator's permission
 /// flow wherever geolocator is the location path (Android and the other
