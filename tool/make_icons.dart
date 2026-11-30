@@ -4,19 +4,22 @@
 //   dart tool/make_icons.dart
 //
 // The SVG is the single source of truth; the generated PNG/ICO files are
-// checked in (Android, Linux, Windows, web) because the build must not
-// depend on this tool. Re-run it only when the SVG changes.
+// checked in (Android, Linux, macOS, Windows, web) because the build must
+// not depend on this tool. Re-run it only when the SVG changes.
 //
 // SVG rasterization is delegated to an external renderer (resvg, the Rust
-// one, via its CLI), not to a Dart package: this is a one-off authoring
-// step, and adding an SVG rasterizer to the app's dependency set for it
-// would be a package nobody asked for. Install it with:
+// one, via its CLI, by default), not to a Dart package: this is a one-off
+// authoring step, and adding an SVG rasterizer to the app's dependency set
+// for it would be a package nobody asked for. Install it with:
 //
 //   cargo install resvg        # or: npx @resvg/resvg-js-cli
 //
-// and pass it explicitly if it is not on PATH:
+// and pass it explicitly if it is not on PATH. --renderer takes a command
+// template with {size} (pixel size), {in} (SVG path) and {out} (PNG path)
+// placeholders, so any CLI renderer plugs in, e.g. Inkscape:
 //
-//   dart tool/make_icons.dart --renderer "npx --yes @resvg/resvg-js-cli"
+//   dart tool/make_icons.dart --renderer \
+//     "inkscape --export-type=png --export-width={size} --export-filename={out} {in}"
 //
 // PNG encoding (truecolor + alpha, zlib via dart:io) and ICO packing are
 // done here in plain Dart, so the tool needs nothing but the renderer.
@@ -56,8 +59,19 @@ const _linuxSizes = <int>[16, 24, 32, 48, 64, 128, 256, 512];
 /// Windows .ico entries (the sizes Explorer and the taskbar pick from).
 const _windowsIcoSizes = <int>[16, 24, 32, 48, 64, 128, 256];
 
+/// macOS AppIcon.appiconset: the PNG sizes Xcode's asset catalog lists in
+/// its Contents.json (16..1024, with the 1x/2x pairs sharing files).
+const _macosAppIconSizes = <int>[16, 32, 64, 128, 256, 512, 1024];
+
+/// The default renderer command template (the resvg CLI); {size}, {in} and
+/// {out} are replaced per render. Overridable with --renderer, see the
+/// header comment.
+const _defaultRendererTemplate =
+    'resvg --fit-width {size} --background "#00000000" {in} {out}';
+
 Future<void> main(List<String> args) async {
-  final renderer = _argValue(args, '--renderer') ?? 'resvg';
+  final rendererTemplate =
+      _argValue(args, '--renderer') ?? _defaultRendererTemplate;
   final root = Directory.current;
   final svg = File('${root.path}/assets/icon/icon.svg');
   if (!svg.existsSync()) {
@@ -75,25 +89,33 @@ Future<void> main(List<String> args) async {
       final key = '${source.path}@$size';
       final cached = rendered[key];
       if (cached != null) return cached;
-      final out = File('${tmp.path}/icon-$size-${source.uri.pathSegments.last}');
-      final result = await Process.run(_shell, [
-        '-c',
-        '$renderer --fit-width $size --background "#00000000" '
-            '"${source.path}" "${out.path}"',
-      ]);
+      // The temp output keeps the source's name (icon vs adaptive) but
+      // always a .png extension — Inkscape derives the export type from
+      // the filename's extension and refuses a .svg name with --export-type=png.
+      final srcName =
+          source.uri.pathSegments.last.replaceAll(RegExp(r'\.[^.]+$'), '');
+      final out = File('${tmp.path}/icon-$size-$srcName.png');
+      final command = rendererTemplate
+          .replaceAll('{size}', '$size')
+          .replaceAll('{in}', '"${source.path}"')
+          .replaceAll('{out}', '"${out.path}"');
+      final result = await Process.run(_shell, ['-c', command]);
       if (result.exitCode != 0 || !out.existsSync()) {
         stderr.writeln('''
 SVG renderer failed at ${size}px.
 
-  command: $renderer
+  command: $command
   stdout:  ${result.stdout.toString().trim()}
   stderr:  ${result.stderr.toString().trim()}
 
-The renderer must be on PATH, or passed explicitly:
+The renderer must be on PATH, or passed explicitly as a command
+template with {size}/{in}/{out} placeholders:
 
   cargo install resvg                                  # Rust renderer
   npx --yes @resvg/resvg-js-cli                        # Node alternative
   dart tool/make_icons.dart --renderer "npx --yes @resvg/resvg-js-cli"
+  inkscape                                             # works too:
+  dart tool/make_icons.dart --renderer "inkscape --export-type=png --export-width={size} --export-filename={out} {in}"
 
 The generated icons are committed, so this is only needed when
 assets/icon/icon.svg changes.''');
@@ -134,6 +156,14 @@ assets/icon/icon.svg changes.''');
     // --- Linux ---
     for (final size in _linuxSizes) {
       _write('linux/icons/${size}x$size.png', await icon(size));
+    }
+
+    // --- macOS ---
+    for (final size in _macosAppIconSizes) {
+      _write(
+        'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_$size.png',
+        await icon(size),
+      );
     }
 
     // --- Windows ---

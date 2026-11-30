@@ -74,7 +74,7 @@ Two optional tools regenerate committed files. Neither is needed to build or run
 
 | Tool | Needed when | Requires |
 |---|---|---|
-| `dart tool/make_icons.dart` | `assets/icon/icon.svg` changes | An SVG renderer: `cargo install resvg`, or `npx --yes @resvg/resvg-js-cli` (passed with `--renderer`) |
+| `dart tool/make_icons.dart` | `assets/icon/icon.svg` changes | An SVG renderer: `cargo install resvg`, `npx --yes @resvg/resvg-js-cli`, or `inkscape` — any CLI renderer works via `--renderer` with `{size}`/`{in}`/`{out}` placeholders (see the tool's header comment) |
 | `dart tool/make_fixtures.dart` | test fixtures change | Nothing beyond the project's own dependencies |
 
 The icon tool deliberately does not pull a rasterizer into the app's dependencies, so it shells out to one instead; without it on `PATH` it fails with the install commands to run.
