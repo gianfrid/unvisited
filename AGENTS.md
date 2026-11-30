@@ -1,6 +1,6 @@
 # Unvisited — Agent Guide
 
-A Flutter app (Android-first, desktop Linux for development) that imports GPS tracks and plots them, fog-of-war style, on one OSM map. Read SPEC.md before any change; read ARCHITECTURE.md before structural or cross-component changes.
+A Flutter app (Android-first, desktop Linux and macOS for development) that imports GPS tracks and plots them, fog-of-war style, on one OSM map. Read SPEC.md before any change; read ARCHITECTURE.md before structural or cross-component changes.
 
 ## Commands
 
@@ -11,6 +11,7 @@ Use `flutter`, not bare `dart`, for project commands (the `dart tool/*.dart` scr
 - `flutter test` — the default run is offline and deterministic
 - `flutter test --dart-define=TILE_SERVER_TESTS=true` — opt-in live tile-server checks; do not remove the skip in a normal run
 - `flutter run -d linux`
+- `flutter run -d macos`
 
 ## Non-discoverable gotchas
 
@@ -28,6 +29,7 @@ Use `flutter`, not bare `dart`, for project commands (the `dart tool/*.dart` scr
 - No hardcoded user-visible strings: every string comes from `lib/l10n/app_strings.dart` in every supported language (currently English and Italian), and untranslated strings fail the tests; model/state classes never build user-facing sentences.
 - Never hand-edit generated assets: fixtures via `dart tool/make_fixtures.dart`; icons by editing `assets/icon/icon.svg`, then `dart tool/make_icons.dart` (needs an external SVG renderer; never add a rasterizer to app dependencies).
 - Desktop Linux location comes from GeoClue2 over D-Bus (`GeocluePositionSource`, desktop id `gianfrid.unvisited.desktop`, polkit-authorized — install the entry once via `linux/desktop-entry.sh install`); the Settings "Debug recording" switch swaps in `SimulatedPositionSource` for debugging. geolocator 14's own Linux endpoint exists but is not used (wrong polkit desktop id, no up-front permission ask).
+- Desktop macOS location comes from CoreLocation via geolocator (`GeolocatorPositionSource`; the system dialog is gated by `NSLocationUsageDescription` in `macos/Runner/Info.plist`). The runner ships with the app sandbox off in both entitlements — the app is not Mac-App-Store distributed and needs unrestricted file/network access — and storage lives under `~/Library/Application Support/unvisited` with the tile cache in `~/Library/Caches/unvisited`.
 
 ## Workflow
 

@@ -27,9 +27,11 @@ lib/
 │   ├── gpx_parser.dart / tcx_parser.dart   # XML-based formats
 │   ├── fit_parser.dart      #   pure-Dart FIT decoder
 │   └── kmz_parser.dart      #   ZIP container → KML coordinate path
-├── recording/               # active-recording engine (Android), pure Dart
-│   ├── position_source.dart #   the platform seam geolocator plugs into
-│   ├── android_position_source.dart   # geolocator implementation
+├── recording/               # active-recording engine (Android/Linux/macOS), pure Dart
+│   ├── position_source.dart #   the platform seam the sources plug into
+│   ├── android_position_source.dart   # geolocator foreground-service source (Android)
+│   ├── geolocator_position_source.dart # geolocator source (macOS & co., CoreLocation)
+│   ├── geoclue_position_source.dart   # GeoClue2 over D-Bus (desktop Linux)
 │   ├── simulated_position_source.dart # debug source for desktop (Settings switch)
 │   ├── recording_session.dart  # state machine, filters, distance/speed stats
 │   └── staging_gpx.dart     # incremental GPX writer + crash salvage
@@ -66,7 +68,7 @@ tool/road_bench.dart         # the bench library the CLI runs (one region file)
 
 ## Prerequisites
 
-Building and running the app needs only a Flutter SDK (3.47+, Dart 3.13+) and, for Android, the Android SDK — `flutter doctor` tells you what is missing. Nothing else is required: `flutter pub get && flutter run -d linux` (or `flutter run` on a device) is the whole setup, and the app's icons and test fixtures are committed.
+Building and running the app needs only a Flutter SDK (3.47+, Dart 3.13+) and, for Android, the Android SDK; for macOS, Xcode — `flutter doctor` tells you what is missing. Nothing else is required: `flutter pub get && flutter run -d linux` (or `-d macos`, or `flutter run` on a device) is the whole setup, and the app's icons and test fixtures are committed.
 
 Two optional tools regenerate committed files. Neither is needed to build or run the app — only when the source they derive from changes:
 
@@ -92,6 +94,15 @@ The current build installs a user-local desktop entry plus the 256px hicolor ico
 
 Re-importing a byte-identical file does not create a duplicate — tracks are deduplicated by content hash.
 
+## Quick test on macOS (no phone needed)
+
+```bash
+flutter pub get
+flutter run -d macos
+```
+
+Same as desktop Linux: the import pipeline, track store and map render identically to Android. Tracks and the catalog are stored under `~/Library/Application Support/unvisited` (tile cache under `~/Library/Caches/unvisited`) and survive restarts; deleting the former resets the app state. Locate and Record read CoreLocation through geolocator — macOS asks for location permission once per install (the usage description lives in `macos/Runner/Info.plist`), and fixes are WiFi-level accurate. The runner ships with the app sandbox off in both entitlements (the app is not Mac-App-Store distributed and needs unrestricted file and network access, like the Linux build).
+
 ## Run on Android
 
 ```bash
@@ -104,7 +115,7 @@ On Android you get everything the desktop has, plus:
 - **Folder import via SAF** — pick any folder (e.g. a watch mounted over USB-OTG); every supported file below it is imported.
 - **Share intents** — share a track from OpenTracks, a file manager, etc. directly into Unvisited.
 - **Geotagged photos** — the Camera action in the record cluster (see SPEC item 8); Android-only by decision.
-- **Recording with a foreground service** — on Android a Record action starts a foreground-service GPS session (mandatory notification, wake lock) and a live dashboard (speed, distance, duration/moving time; follow-camera, screen-on latch), staged as a GPX that finalizes into the same catalog as any import, under the name the stop dialog proposes (a date-time timestamp, editable). The map stays **north-up by default** while recording, and the control pill's rotation button (North up / Course up) enables the course-up follow-camera. A killed session is salvaged as a partial track at next start; a tilt/3D map view is excluded (backlog, pending flutter_map pitch support). On desktop Linux, Record and Locate read GeoClue2 over D-Bus (the desktop session's location service) instead of a phone GPS: the polkit agent asks once per session, using the shipped desktop entry's id — install it once with `linux/desktop-entry.sh install` (the AppImage carries it), otherwise the ask is denied. Desktop fixes are WiFi-level accuracy, often worse than the 50 m acceptance threshold, so indoor sessions may stage few points. With the Settings "Debug recording" switch on, Record instead runs from a simulated position (a constant-speed circle around the map center) — a development aid for exercising the whole recording pipeline on machines without the geoclue service. Altitude is shown in meters above sea level (MSL) wherever the device provides it (Android N+ with NMEA); on other devices it is the raw WGS84 ellipsoidal GPS height, which can differ from MSL by tens of meters (the geoid undulation). Imported watch/Strava tracks are MSL.
+- **Recording with a foreground service** — on Android a Record action starts a foreground-service GPS session (mandatory notification, wake lock) and a live dashboard (speed, distance, duration/moving time; follow-camera, screen-on latch), staged as a GPX that finalizes into the same catalog as any import, under the name the stop dialog proposes (a date-time timestamp, editable). The map stays **north-up by default** while recording, and the control pill's rotation button (North up / Course up) enables the course-up follow-camera. A killed session is salvaged as a partial track at next start; a tilt/3D map view is excluded (backlog, pending flutter_map pitch support). On desktop Linux, Record and Locate read GeoClue2 over D-Bus (the desktop session's location service) instead of a phone GPS: the polkit agent asks once per session, using the shipped desktop entry's id — install it once with `linux/desktop-entry.sh install` (the AppImage carries it), otherwise the ask is denied. On macOS, Record and Locate read CoreLocation through geolocator instead — macOS asks for location permission once (the usage description in `macos/Runner/Info.plist`), and no foreground service is involved. Desktop fixes are WiFi-level accuracy on both, often worse than the 50 m acceptance threshold, so indoor sessions may stage few points. With the Settings "Debug recording" switch on (desktop — Linux and macOS), Record instead runs from a simulated position (a constant-speed circle around the map center) — a development aid for exercising the whole recording pipeline on machines without a usable location service. Altitude is shown in meters above sea level (MSL) wherever the device provides it (Android N+ with NMEA); on other devices it is the raw WGS84 ellipsoidal GPS height, which can differ from MSL by tens of meters (the geoid undulation). Imported watch/Strava tracks are MSL.
 
 Build an APK:
 

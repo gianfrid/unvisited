@@ -27,8 +27,8 @@ Future<void> main() async {
       versionFuture: AppVersion.resolve(hostBuildTime: hostBuildTime),
       locationSupported: locationSupportAvailable,
       // Photos are Android-only (the gallery export rides the Android
-      // host channel); desktop Linux has a location fix via GeoClue2 but
-      // no photo feature.
+      // host channel); desktop (Linux via GeoClue2, macOS via CoreLocation)
+      // has a location fix but no photo feature.
       photosSupported: Platform.isAndroid,
     ),
   );
