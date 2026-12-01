@@ -4,11 +4,13 @@
 # workload (flutter doctor says what is missing).
 #
 # The zip is the unpackaged release bundle verbatim — unvisited.exe,
-# flutter_windows.dll, the data/ folder and the MSVC runtime DLLs the
-# build copies in — under a top-level unvisited/ folder inside the
-# archive, so unzip -> run -> delete the folder is the whole install
-# story. No installer, no signing, no admin rights (MSIX stays out of
-# scope by decision).
+# flutter_windows.dll, the plugin DLLs and the data/ folder — under a
+# top-level unvisited/ folder inside the archive, so unzip -> run ->
+# delete the folder is the whole install story. No installer, no
+# signing, no admin rights (MSIX stays out of scope by decision). The
+# MSVC runtime is statically linked in every in-tree binary
+# (windows/CMakeLists.txt), so the zip carries no runtime DLLs and
+# runs on a stock Windows machine.
 param(
     [string]$BuildName = "1.0.0-rolling",
     [string]$BuildNumber = "1"
@@ -43,9 +45,10 @@ try {
     Remove-Item -Recurse -Force $stage
 }
 
-# Print the archive contents: the CI log then shows every entry — and
-# whether the MSVC runtime DLLs (msvcp140.dll, vcruntime140.dll) made it
-# in. Stock user machines must run the zip without any install step.
+# Print the archive contents: the CI log then shows every entry — the
+# MSVC runtime DLLs must NOT appear (the CRT is statically linked, see
+# windows/CMakeLists.txt); a stock Windows machine must run the zip
+# without any install step.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
 try {

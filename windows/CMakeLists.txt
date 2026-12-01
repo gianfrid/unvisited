@@ -10,6 +10,15 @@ set(BINARY_NAME "unvisited")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# Statically link the MSVC runtime in every in-tree target (runner and
+# plugins): the prebuilt engine DLL ships statically linked already, and
+# the toolchain no longer bundles the VC++ redist DLLs — the distributed
+# zip must run on a stock Windows machine. CMP0091 is NEW under the policy
+# range above, so this variable is honored. Debug builds get /MTd via the
+# generator expression, matching the Profile-equals-Release convention
+# in this file.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)
