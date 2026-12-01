@@ -135,13 +135,26 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/icons/"
 # what the dash and taskbar resolve this app by. It lands in the user's
 # XDG dirs — a dev checkout has no system install of its own — and is
 # refreshed with every bundle install so the entry tracks the bundle.
+# Exec must resolve to an existing program: GLib refuses to load a
+# desktop entry whose Exec does not (a bare name off PATH reads as
+# dead), and GNOME then shows no icon at all — so the install rewrites
+# the entry's placeholder Exec to the built bundle binary.
 # Opt out (CI, package builds): -DINSTALL_DESKTOP_FILES=OFF.
 option(INSTALL_DESKTOP_FILES
   "Install the desktop entry and hicolor icon into the user's XDG data dirs" ON)
 if(INSTALL_DESKTOP_FILES AND DEFINED ENV{HOME})
   install(CODE "
-    file(COPY \"${CMAKE_CURRENT_SOURCE_DIR}/gianfrid.unvisited.desktop\"
-         DESTINATION \"\$ENV{HOME}/.local/share/applications\")
+    file(READ \"${CMAKE_CURRENT_SOURCE_DIR}/gianfrid.unvisited.desktop\" _entry)
+    string(REPLACE \"Exec=unvisited\" \"Exec=${BUILD_BUNDLE_DIR}/unvisited\" _entry \"\${_entry}\")
+    string(FIND \"\${_entry}\" \"${BUILD_BUNDLE_DIR}/unvisited\" _exec_at)
+    if(_exec_at LESS 0)
+      message(FATAL_ERROR \"gianfrid.unvisited.desktop: the Exec placeholder is gone - update the install rewrite\")
+    endif()
+    file(WRITE \"\$ENV{HOME}/.local/share/applications/gianfrid.unvisited.desktop\" \"\${_entry}\")
+    # file(WRITE) truncates an existing file without touching its mode,
+    # so normalize: a stale 0600 entry from an older install reads 644.
+    file(CHMOD \"\$ENV{HOME}/.local/share/applications/gianfrid.unvisited.desktop\"
+      FILE_PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
     set(_hicolor \"\$ENV{HOME}/.local/share/icons/hicolor/256x256/apps\")
     file(COPY \"${CMAKE_CURRENT_SOURCE_DIR}/icons/256x256.png\" DESTINATION \"\${_hicolor}\")
     file(RENAME \"\${_hicolor}/256x256.png\" \"\${_hicolor}/unvisited.png\")

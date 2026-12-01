@@ -8,6 +8,9 @@ Categories=Utility;
 Terminal=false
 # The session resolves the running window's icon by matching this entry's
 # name against the application id / WM_CLASS (gianfrid.unvisited).
-# Exec is best-effort: the dev bundle is not installed on PATH; this entry
-# exists so the dash and taskbar can resolve the icon of the running app.
+# The bare Exec value is a placeholder: GLib refuses to load a desktop
+# entry whose Exec program does not resolve (GNOME would then show no
+# icon at all), so every install path rewrites it — the CMake dev
+# install to the built bundle binary, the AppImage's AppRun to the
+# AppImage, install_appimage.sh to its prefix install.
 StartupWMClass=gianfrid.unvisited

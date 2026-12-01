@@ -56,18 +56,32 @@ cat > "$APPDIR/AppRun" <<'EOF'
 # the bundle's per-size icons into the user's hicolor tree.
 #
 # It runs before the app maps its window, so the icon resolves on this
-# very first launch — no restart. One-shot (an existing entry — e.g. a
-# dev checkout's — is never overwritten), only when launched as an
-# AppImage ($APPIMAGE is set by the runtime; extracted runs skip it),
-# and best-effort: a read-only XDG dir must never keep the app from
-# starting.
+# very first launch — no restart. One-shot for a LIVE entry (a dev
+# checkout's, an install_appimage.sh install's — never overwritten),
+# but a DEAD one is replaced: GLib refuses to load a desktop entry
+# whose Exec program no longer resolves (a cleaned dev bundle, a
+# moved install), GNOME then shows no icon at all, and leaving the
+# corpse in place would hold this AppImage hostage. Only when launched
+# as an AppImage ($APPIMAGE is set by the runtime; extracted runs skip
+# it), and best-effort: a read-only XDG dir must never keep the app
+# from starting.
 here=$(dirname "$(readlink -f "$0")")
 
 if [ -n "${APPIMAGE:-}" ] && [ -n "${HOME:-}" ] \
   && [ "${APPIMAGE_SKIP_INTEGRATION:-0}" != 1 ]; then
   data_home=${XDG_DATA_HOME:-"$HOME/.local/share"}
   entry=$data_home/applications/gianfrid.unvisited.desktop
-  if [ ! -e "$entry" ]; then
+  install=1
+  if [ -e "$entry" ]; then
+    install=0
+    exec_prog=$(sed -n 's|^Exec=||p' "$entry" 2>/dev/null | head -1)
+    exec_prog=${exec_prog%% *}
+    case "$exec_prog" in \"*\") exec_prog=${exec_prog#\"}; exec_prog=${exec_prog%\"} ;; esac
+    if [ -z "$exec_prog" ] || ! command -v "$exec_prog" >/dev/null 2>&1; then
+      install=1
+    fi
+  fi
+  if [ "$install" = 1 ]; then
     mkdir -p "$(dirname "$entry")" 2>/dev/null \
       && sed "s|^Exec=.*|Exec=$APPIMAGE|" \
         "$here/gianfrid.unvisited.desktop" > "$entry" 2>/dev/null \
