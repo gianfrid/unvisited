@@ -1,13 +1,21 @@
-# Rolling release: builds a signed release APK and a Linux x86_64 AppImage
-# on every push to `slop` (or manual dispatch) and attaches both to the
-# moving `rolling` GitHub release, where Obtanium picks up the APK
-# (repo gianfrid/unvisited, assets unvisited-rolling-arm64.apk and
-# unvisited-rolling-x86_64.AppImage). Each publish also stamps the release's
+# Rolling release: builds a signed release APK, a Linux x86_64 AppImage
+# and a portable Windows x64 zip on every push to `slop` (or manual
+# dispatch) and attaches all three to the moving `rolling` GitHub
+# release, where Obtanium picks up the APK (repo gianfrid/unvisited,
+# assets unvisited-rolling-arm64.apk, unvisited-rolling-x86_64.AppImage
+# and unvisited-rolling-windows-x64.zip). Each publish also stamps the release's
 # name and body with the build's date, build number and the commit
 # messages since the previous published build — GitHub keeps a moving
 # release's original publish date, so the date rides in the title
 # instead; the body's final "Commit:" line is the range anchor the next
 # build reads its commit list from.
+#
+# The windows job attaches its asset by itself (gh release upload): the
+# build job stays the sole writer of the release's name and body — the
+# "Commit:" anchor — and publishes the APK and AppImage without waiting
+# on the Windows build, so Obtanium updates stay as fast as today. Both
+# jobs assume the rolling release already exists (it has since its first
+# publish); --clobber replaces the zip on re-runs.
 #
 # Signing: the release keystore is a repo secret, passed via env vars —
 # see android/app/build.gradle.kts. Set these secrets in the repo settings:
@@ -123,3 +131,26 @@ jobs:
           files: |
             unvisited-rolling-arm64.apk
             unvisited-rolling-x86_64.AppImage
+
+  windows:
+    # Same image choice as the Tests workflow's windows job — the Tests
+    # job already runs analyze + the test suite on this image on every
+    # push, so this job only packages the release build.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - name: Build portable Windows zip (rolling)
+        run: tool/build_windows_zip.ps1 -BuildName "1.0.0-rolling" -BuildNumber "${{ github.run_number }}"
+        shell: pwsh
+
+      - name: Attach the zip to the rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload rolling unvisited-rolling-windows-x64.zip --clobber

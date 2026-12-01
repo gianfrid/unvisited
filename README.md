@@ -89,7 +89,7 @@ flutter pub get
 flutter run -d linux
 ```
 
-The import pipeline, track store and map render identically to Android, so this is the supported way to quick-test without a smartphone. The rolling GitHub release also carries a ready-made Linux x86_64 AppImage (`unvisited-rolling-x86_64.AppImage`) alongside the Android APK.
+The import pipeline, track store and map render identically to Android, so this is the supported way to quick-test without a smartphone. The rolling GitHub release also carries a ready-made Linux x86_64 AppImage (`unvisited-rolling-x86_64.AppImage`) alongside the Android APK and a portable Windows x64 zip (`unvisited-rolling-windows-x64.zip`).
 
 Import tracks with the **Import** button: it offers **Track files** (the file picker, supports multiple files) and **A folder** (imports recursively, e.g. a `GARMIN/Activity/` folder). Tracks and the catalog are stored under `$XDG_DATA_HOME/unvisited` (default `~/.local/share/unvisited`) and survive restarts. Deleting that directory resets the app state.
 
@@ -114,6 +114,8 @@ flutter run -d windows
 ```
 
 Same as the other desktops: the import pipeline, track store and map render identically to Android. Tracks and the catalog are stored under `%APPDATA%\unvisited` (tile cache under `%LOCALAPPDATA%\unvisited`) and survive restarts; deleting the former resets the app state. Locate and Record read the Windows Location API through geolocator_windows — location must be enabled in the Windows privacy settings, and fixes are WiFi-level accurate.
+
+The rolling GitHub release also carries a ready-made portable Windows x64 zip (`unvisited-rolling-windows-x64.zip`): download it, extract it anywhere and run `unvisited\unvisited.exe` — no install and no admin rights, and deleting the folder removes the app.
 
 ## Run on Android
 

@@ -22,12 +22,6 @@
 
 ## v0.1.0 release
 
-- `v0.1.0-windows-zip` — the Tests job only compile-checks
-  `flutter build windows --debug`: no workflow produces a distributable
-  Windows build. Package the release output — `flutter build windows
-  --release`, then zip `build/windows/x64/runner/Release/` (portable,
-  unpackaged; MSIX stays out of scope) — validated by a CI run, and
-  attach it to the release alongside the APK, AppImage and DMG.
 - `v0.1.0-release-workflow` — the only release path today is the moving
   `rolling` release (`1.0.0-rolling`, build number = workflow run
   number): build a versioned v0.1.0 — a tag- or dispatch-triggered
