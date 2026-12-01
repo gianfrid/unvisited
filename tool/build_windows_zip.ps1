@@ -3,14 +3,15 @@
 # runnable locally with just the Flutter SDK and Visual Studio's C++
 # workload (flutter doctor says what is missing).
 #
-# The zip is the unpackaged release bundle verbatim — unvisited.exe,
+# The zip is the unpackaged release bundle — unvisited.exe,
 # flutter_windows.dll, the plugin DLLs and the data/ folder — under a
-# top-level unvisited/ folder inside the archive, so unzip -> run ->
-# delete the folder is the whole install story. No installer, no
-# signing, no admin rights (MSIX stays out of scope by decision). The
-# MSVC runtime is statically linked in every in-tree binary
-# (windows/CMakeLists.txt), so the zip carries no runtime DLLs and
-# runs on a stock Windows machine.
+# top-level unvisited/ folder inside the archive, plus the three VC++
+# redist DLLs the in-tree binaries import (app-local deployment: the
+# runner and the plugins link the CRT dynamically — plugin sources
+# live in pub-cache symlinks and cannot be relinked — and stock
+# Windows machines ship no VC++ runtime). Unzip -> run -> delete the
+# folder is the whole install story. No installer, no signing, no
+# admin rights (MSIX stays out of scope by decision).
 param(
     [string]$BuildName = "1.0.0-rolling",
     [string]$BuildNumber = "1"
@@ -38,6 +39,27 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
     Copy-Item -Recurse -Path $release -Destination (Join-Path $stage "unvisited")
 
+# App-local VC++ runtime deployment: unvisited.exe and the plugin DLLs
+# import msvcp140/vcruntime140/vcruntime140_1, and a stock Windows
+# machine ships none of them. Copied from the build machine's VS Redist
+# (same or newer than the toolchain that linked the binaries); a
+# missing CRT folder or DLL is fatal — a quietly incomplete zip would
+# break stock machines.
+$crtDir = Get-ChildItem -Path `
+    "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT", `
+    "C:\Program Files (x86)\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" `
+    -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $crtDir) {
+    throw "VC++ Redist CRT folder not found (no Microsoft.VC143.CRT under the VS installs)"
+}
+foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+    $src = Join-Path $crtDir.FullName $dll
+    if (-not (Test-Path $src)) {
+        throw "missing redist DLL: $src"
+    }
+    Copy-Item $src -Destination (Join-Path $stage "unvisited")
+}
+
     $zip = "unvisited-rolling-windows-x64.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -Path (Join-Path $stage "unvisited") -DestinationPath $zip
@@ -46,9 +68,8 @@ try {
 }
 
 # Print the archive contents: the CI log then shows every entry — the
-# MSVC runtime DLLs must NOT appear (the CRT is statically linked, see
-# windows/CMakeLists.txt); a stock Windows machine must run the zip
-# without any install step.
+# three vendored redist DLLs must appear, and a stock Windows machine
+# must be able to run the zip without any install step.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
 try {
