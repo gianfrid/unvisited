@@ -9,6 +9,8 @@
 # DMG is not Developer-ID signed or notarized and Gatekeeper will warn on
 # other Macs; distribution signing would need certificate secrets and is
 # out of scope here.
+# Tagged releases get their DMG from release.yml; this workflow stays
+# the manual dev channel.
 name: macOS DMG (manual)
 
 on:

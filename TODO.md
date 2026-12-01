@@ -22,13 +22,6 @@
 
 ## v0.1.0 release
 
-- `v0.1.0-release-workflow` — the only release path today is the moving
-  `rolling` release (`1.0.0-rolling`, build number = workflow run
-  number): build a versioned v0.1.0 — a tag- or dispatch-triggered
-  workflow (or a versioned mode of `rolling.yml`) that stamps
-  `--build-name 0.1.0`, bumps `pubspec.yaml` (the DMG workflow reads its
-  `version:`), fixes the build number, and publishes a tagged release
-  with all four assets; the rolling channel keeps moving unchanged.
 - `v0.1.0-dmg-stance` — the DMG workflow builds ad-hoc signed,
   non-notarized DMGs, so Gatekeeper warns on other Macs (proper signing
   is parked as `macos-dmg-signing` above): decide the v0.1.0 stance —

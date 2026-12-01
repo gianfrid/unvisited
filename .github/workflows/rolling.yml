@@ -17,6 +17,9 @@
 # jobs assume the rolling release already exists (it has since its first
 # publish); --clobber replaces the zip on re-runs.
 #
+# Tagged (versioned) releases are built by release.yml; this workflow
+# is the per-push channel only.
+#
 # Signing: the release keystore is a repo secret, passed via env vars —
 # see android/app/build.gradle.kts. Set these secrets in the repo settings:
 #   UNVISITED_KEYSTORE_B64      base64 of the .jks keystore

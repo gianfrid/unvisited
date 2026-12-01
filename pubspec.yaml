@@ -4,7 +4,7 @@ description: GPS track import and exploration app — OpenTracks FIT/GPX/KMZ/TCX
 publish_to: 'none'
 repository: https://github.com/gianfrid/unvisited
 
-version: 1.0.0+1
+version: 0.1.0+20261201
 
 environment:
   sdk: ^3.13.7

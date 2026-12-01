@@ -1,0 +1,190 @@
+# Tagged releases: pushing a `v*` tag on `slop` builds and publishes a
+# versioned GitHub release with all four assets — the signed APK, the
+# Linux AppImage, the portable Windows zip and the macOS DMG — with the
+# version and the build number read from pubspec.yaml (the single
+# source of truth; the manual DMG workflow reads it too). The moving
+# `rolling` release stays the per-push channel (see rolling.yml).
+#
+# Cutting a release: pubspec.yaml already carries the version
+# (`<x.y.z>+<yyyymmdd>` — the date-based build number keeps Android's
+# versionCode above the rolling channel's run numbers forever); commit,
+# `git tag v<x.y.z>`, push the tag. A tag containing a dash
+# (`v0.1.0-rc1`) publishes as a prerelease and does not take the
+# "latest" marker from the rolling release.
+#
+# Ownership split, like the rolling channel: the build job publishes
+# the release (name, body, APK, AppImage) and is the sole writer of
+# the release metadata; the windows and macos jobs (needs: build) each
+# build their asset and attach it with `gh release upload --clobber` —
+# the release exists by then, so there is no attach race on a fresh
+# tag. Re-runs are safe: the publish updates the release in place and
+# --clobber replaces the assets.
+name: Tagged release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # publish the release and upload assets
+
+concurrency:
+  group: release
+  cancel-in-progress: false # never cancel a release publish midway
+
+jobs:
+  build:
+    # Pinned image, same reason as rolling.yml.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - name: Resolve the version and build number from pubspec.yaml
+        run: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/+.*//')
+          n=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/.*+//')
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$n" >> "$GITHUB_ENV"
+
+      - name: Decode and verify the release keystore secret
+        env:
+          UNVISITED_KEYSTORE_B64: ${{ secrets.UNVISITED_KEYSTORE_B64 }}
+          UNVISITED_KEYSTORE_PASSWORD: ${{ secrets.UNVISITED_KEYSTORE_PASSWORD }}
+          UNVISITED_KEY_ALIAS: ${{ secrets.UNVISITED_KEY_ALIAS }}
+          UNVISITED_KEY_PASSWORD: ${{ secrets.UNVISITED_KEY_PASSWORD }}
+        run: |
+          echo "$UNVISITED_KEYSTORE_B64" | base64 -d > /tmp/ks.bin
+          for v in UNVISITED_KEYSTORE_PASSWORD UNVISITED_KEY_ALIAS UNVISITED_KEY_PASSWORD; do
+            if [ -n "${!v}" ]; then echo "$v: set"; else echo "$v: EMPTY"; fi
+          done
+          keytool -list -v -keystore /tmp/ks.bin -storepass "$UNVISITED_KEYSTORE_PASSWORD" 2>&1 | head -8
+
+      - name: Build release APK
+        env:
+          UNVISITED_KEYSTORE_B64: ${{ secrets.UNVISITED_KEYSTORE_B64 }}
+          UNVISITED_KEYSTORE_PASSWORD: ${{ secrets.UNVISITED_KEYSTORE_PASSWORD }}
+          UNVISITED_KEY_ALIAS: ${{ secrets.UNVISITED_KEY_ALIAS }}
+          UNVISITED_KEY_PASSWORD: ${{ secrets.UNVISITED_KEY_PASSWORD }}
+        run: |
+          flutter build apk --release --split-per-abi --target-platform=android-arm64 \
+            --build-name "$VERSION" --build-number "$BUILD_NUMBER"
+          cp build/app/outputs/flutter-apk/app-arm64-*-release.apk "unvisited-$VERSION-arm64.apk"
+
+      - name: Linux desktop build deps
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
+
+      - name: Build AppImage
+        run: |
+          tool/build_appimage.sh --build-name "$VERSION" --build-number "$BUILD_NUMBER"
+          mv unvisited-rolling-x86_64.AppImage "unvisited-$VERSION-linux-x86_64.AppImage"
+
+      - name: Publish the tagged release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Unvisited ${{ env.VERSION }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
+          body: |
+            Unvisited ${{ env.VERSION }} — a versioned snapshot of `slop`.
+            The rolling release keeps serving per-push builds of the same
+            code; this is its pinned counterpart.
+
+            **Downloads**
+
+            - **Android (arm64)** — `unvisited-${{ env.VERSION }}-arm64.apk`.
+              The rolling release serves the same APK continuously, e.g. via
+              Obtanium.
+            - **Linux (x86_64)** — `unvisited-${{ env.VERSION }}-linux-x86_64.AppImage`.
+            - **Windows (x64)** — `unvisited-${{ env.VERSION }}-windows-x64.zip`,
+              portable: unzip anywhere, run `unvisited\unvisited.exe`; delete
+              the folder to remove the app.
+            - **macOS** — `unvisited-${{ env.VERSION }}-macos.dmg`.
+
+            The DMG is ad-hoc signed and not notarized, so Gatekeeper warns
+            on the first launch on another Mac: right-click the app, choose
+            **Open**, then confirm. (The APK is signed with the release
+            keystore; the AppImage and the Windows zip need no signing.)
+          files: |
+            unvisited-${{ env.VERSION }}-arm64.apk
+            unvisited-${{ env.VERSION }}-linux-x86_64.AppImage
+
+  windows:
+    needs: build # the release must exist before gh release upload
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - name: Resolve the version and build number from pubspec.yaml
+        shell: bash
+        run: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/+.*//')
+          n=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/.*+//')
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$n" >> "$GITHUB_ENV"
+
+      - name: Build portable Windows zip
+        run: tool/build_windows_zip.ps1 -BuildName "$env:VERSION" -BuildNumber "$env:BUILD_NUMBER"
+        shell: pwsh
+
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          mv unvisited-rolling-windows-x64.zip "unvisited-$VERSION-windows-x64.zip"
+          gh release upload "$GITHUB_REF_NAME" "unvisited-$VERSION-windows-x64.zip" --clobber
+
+  macos:
+    needs: build # the release must exist before gh release upload
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - run: flutter pub get
+
+      - name: Resolve the version and build number from pubspec.yaml
+        run: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/+.*//')
+          n=$(sed -n 's/^version: *//p' pubspec.yaml | sed 's/.*+//')
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$n" >> "$GITHUB_ENV"
+
+      - name: Build release .app
+        run: flutter build macos --release --build-name "$VERSION" --build-number "$BUILD_NUMBER"
+
+      - name: Pack and attach the DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Same drag-install layout as the manual macos-dmg.yml (the dev
+          # channel); this job only swaps the run-number stamps for
+          # pubspec's and the run artifact for a release asset.
+          stage=$(mktemp -d)
+          cp -R build/macos/Build/Products/Release/UnVisited.app "$stage/"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "UnVisited" -srcfolder "$stage" \
+            -ov -format UDZO "unvisited-$VERSION-macos.dmg"
+          ls -lh "unvisited-$VERSION-macos.dmg"
+          gh release upload "$GITHUB_REF_NAME" "unvisited-$VERSION-macos.dmg" --clobber
