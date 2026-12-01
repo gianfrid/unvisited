@@ -68,6 +68,10 @@ void main() {
       expect(name, matches(RegExp(r'^\d+\.gpx$')));
       expect(controller.isRecording, isTrue);
       expect(controller.recording, isNotNull);
+      // The staged file's open is asynchronous (FileStageSink → openWrite,
+      // nothing written until the first fix), so the listing must wait
+      // for the event loop — the Windows runner loses this race.
+      await pumpEventQueue();
       expect(stagedDir().listSync(), hasLength(1));
       expect(changes, greaterThan(0));
     });
@@ -80,6 +84,8 @@ void main() {
       final second = await controller.startRecording(permissionGate: false);
 
       expect(second, isNull);
+      // Same async-open settle as above.
+      await pumpEventQueue();
       expect(stagedDir().listSync(), hasLength(1));
     });
   });
