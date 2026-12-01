@@ -207,6 +207,38 @@ void main() {
           containsAll(['1001', '1002', '1003']));
     });
 
+    test('a 3x3 tile walk re-serves all nine buckets from cache', () {
+      // The unvisited-roads overlay floor and bucketKeysNear both walk
+      // nine z12 tiles; the LRU must hold all nine or every pass evicts
+      // a sibling it re-reads on the next settle.
+      final buckets = <String, List<Map<String, dynamic>>>{};
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          final key = roadBucketKeyOffset(52.5200, 13.4050, dx, dy);
+          buckets[key] = [
+            {
+              'id': '10${dx + 1}${dy + 1}',
+              'class': 'residential',
+              'name': 'Street ${dx}_$dy',
+              'pts': encodePolyline5(
+                  const [(52.5200, 13.4050), (52.5201, 13.4051)]),
+            },
+          ];
+        }
+      }
+      final store = RoadStore.parse(encodeRoadFile(buckets));
+      expect(store.bucketCount, 9);
+      for (final key in store.bucketKeys) {
+        store.bucketByKey(key);
+      }
+      expect(store.parsedBucketCount, 9);
+      // The second full walk must hit the LRU, not re-parse.
+      for (final key in store.bucketKeys) {
+        store.bucketByKey(key);
+      }
+      expect(store.parsedBucketCount, 9);
+    });
+
     test('rejects a wrong magic', () {
       final bytes = <int>[...utf8.encode('NOTAROADS'), 2, 0, 0, 0, 0];
       expect(() => RoadStore.parse(bytes),

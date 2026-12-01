@@ -77,8 +77,12 @@ class RoadStore {
 
   /// Parsed-bucket LRU: insertion-ordered, evicting the oldest beyond the
   /// limit. A bucket holds every way in one ~10 km z12 tile, so a handful
-  /// covers a walk's whole neighborhood.
-  static const _bucketCacheLimit = 8;
+  /// covers a walk's whole neighborhood. The limit matches the 3x3 tile
+  /// walk both the unvisited-roads overlay pass
+  /// (ViewportCoverage.overlayMaxTiles) and bucketKeysNear do, so a
+  /// full-floor pass never evicts a sibling it would re-read on the very
+  /// next settle.
+  static const _bucketCacheLimit = 9;
   final Map<String, List<RoadWay>> _bucketCache = {};
 
   /// Number of spatial buckets (z12 tiles) in the file.

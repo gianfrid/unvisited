@@ -30,7 +30,9 @@ import 'package:unvisited/ui/cassette_key.dart' show CassetteLed, RecLed;
 import 'package:unvisited/ui/fog_of_war.dart';
 import 'package:unvisited/ui/ink_stroke.dart' show inkWidthMeters;
 import 'package:unvisited/ui/map_actions.dart';
+import 'package:unvisited/road/road_coverage.dart' show OverlayWay;
 import 'package:unvisited/ui/map_page.dart';
+import 'package:unvisited/ui/unvisited_glow_layer.dart';
 import 'package:unvisited/ui/recording_dashboard.dart';
 import 'package:unvisited/ui/road_coverage_chip.dart';
 import 'package:unvisited/ui/track_colors.dart';
@@ -5303,7 +5305,7 @@ void main() {
     expect(await model.activateRoadFile(roadFile.path), isNull);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    expect(_unvisitedPolylines(tester), isNotEmpty, reason: 'on by default');
+    expect(_unvisitedWays(tester), isNotEmpty, reason: 'on by default');
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -5321,14 +5323,14 @@ void main() {
     expect(model.showUnvisitedRoads, isFalse);
     // The map below the sheet rebuilds: glow roads and the chip both
     // go with the setting.
-    expect(_unvisitedPolylines(tester), isEmpty);
+    expect(_unvisitedWays(tester), isEmpty);
     expect(find.textContaining('Unvisited roads here'), findsNothing);
 
     // Back on: the still-settled viewport restores both without a pan.
     await tester.tap(find.descendant(of: row, matching: find.byType(Switch)));
     await tester.pump(const Duration(milliseconds: 400));
     expect(model.showUnvisitedRoads, isTrue);
-    expect(_unvisitedPolylines(tester), isNotEmpty);
+    expect(_unvisitedWays(tester), isNotEmpty);
     expect(find.textContaining('Unvisited roads here'), findsOneWidget);
   });
 
@@ -5348,7 +5350,7 @@ void main() {
     // No region: the settled Berlin start camera shows no glow
     // roads at all.
     await tester.pump(const Duration(milliseconds: 400));
-    expect(_unvisitedPolylines(tester), isEmpty);
+    expect(_unvisitedWays(tester), isEmpty);
 
     final roadFile = File(
       '${root.path}${Platform.pathSeparator}test_roads.unvisited-roads',
@@ -5360,17 +5362,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
 
-    final glow = _unvisitedPolylines(tester);
+    final glow = _unvisitedWays(tester);
     expect(glow, isNotEmpty,
         reason: 'the start camera covers the fixture streets');
-    // The glow is the two-pass blue-grey pair: every road draws both
-    // a faint wide wash and a crisper core.
-    expect(
-      glow.map((p) => p.strokeWidth).toSet(),
-      allOf(contains(11.0), contains(6.5)),
-    );
-    // All four fixture ways glow with no walked tracks yet.
-    expect(glow.length, greaterThanOrEqualTo(8));
+    // All four fixture ways glow with no walked tracks yet, each with
+    // at least one unmatched stretch (the wash/core stroke pair is
+    // pinned by unvisited_glow_layer_test.dart).
+    expect(glow.length, greaterThanOrEqualTo(4));
+    for (final (_, stretches) in glow) {
+      expect(stretches, isNotEmpty);
+    }
   });
 
   testWidgets('the camera action needs a location platform and a fix', (
@@ -5761,12 +5762,13 @@ Future<void> _tapMapAt(WidgetTester tester, LatLng latLng) async {
 /// The map's unvisited-roads glow polylines - every other polyline in
 /// the layers is a colored corridor or a live trace, so the blue-grey
 /// ink pair (faint wide wash + crisper core) identifies them.
-List<Polyline> _unvisitedPolylines(WidgetTester tester) => [
-      for (final layer
-          in tester.widgetList<PolylineLayer>(find.byType(PolylineLayer)))
-        for (final p in layer.polylines)
-          if (p.color == Colors.blueGrey.withValues(alpha: 0.09) ||
-              p.color == Colors.blueGrey.withValues(alpha: 0.18)) p,
+/// The glow ways the map is showing through [UnvisitedGlowLayer] - the
+/// wash/core stroke pair they paint as is pinned by
+/// unvisited_glow_layer_test.dart.
+List<OverlayWay> _unvisitedWays(WidgetTester tester) => [
+      for (final layer in tester
+          .widgetList<UnvisitedGlowLayer>(find.byType(UnvisitedGlowLayer)))
+        ...layer.ways,
     ];
 
 /// Mirrors the app's private `_AppLocaleDelegate` (main.dart): MaterialApp

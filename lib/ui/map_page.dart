@@ -29,6 +29,7 @@ import 'road_coverage_chip.dart';
 import 'settings_sheet.dart';
 import 'track_colors.dart';
 import 'track_list.dart';
+import 'unvisited_glow_layer.dart';
 
 /// The little triangle connecting the member bubble to the tapped point.
 class _LeaderTipPainter extends CustomPainter {
@@ -1847,39 +1848,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// coincide; double-drawing would double-darken the shared stretch).
   /// flutter_map culls off-screen polylines and simplifies them per zoom;
   /// LOD variants are deferred until catalog scale demands them.
-  /// The unvisited roads of the settled viewport: every way's
-  /// unmatched stretches as a soft glow in a neutral ink that reads
-  /// as "background target" - deliberately outside the exploration
-  /// tint family, since these are the roads nothing has discovered
-  /// yet. The glow is two stacked strokes: a faint wide wash under a
-  /// crisper core (mockup-approved values), which keeps them distinct
-  /// from the solid dark corridors drawn over them where the old dash
-  /// pattern used to.
-  List<Polyline> _buildUnvisitedPolylines() {
-    final stretches = [
-      for (final way in widget.model.viewportOverlay)
-        for (final stretch in way.$2)
-          if (stretch.length > 1) stretch,
-    ];
-    // Two passes, not wash+core per stretch, so a crossing road's wash
-    // never covers another road's core: every core sits above every
-    // wash, uniform at junctions.
-    return [
-      for (final stretch in stretches)
-        Polyline(
-          points: stretch,
-          strokeWidth: 11,
-          color: Colors.blueGrey.withValues(alpha: 0.09),
-        ),
-      for (final stretch in stretches)
-        Polyline(
-          points: stretch,
-          strokeWidth: 6.5,
-          color: Colors.blueGrey.withValues(alpha: 0.18),
-        ),
-    ];
-  }
-
+  /// (The unvisited-roads glow that used to share this comment block
+  /// lives in unvisited_glow_layer.dart now.)
   List<Polyline> _buildCorridors(List<MapTrack> tracks) {
     final tintKeys = widget.model.aggregateTintKeys;
     final anchors = <String, String>{};
@@ -1908,7 +1878,6 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final strings = AppStrings.ofContext(context);
     final mapTracks = widget.model.visibleTracks;
     final corridors = _buildCorridors(mapTracks);
-    final unvisited = _buildUnvisitedPolylines();
     return Scaffold(
       // No app bar: the labeled actions live on a compact floating
       // toolbar that hugs its content at the top-right corner, so the
@@ -2019,8 +1988,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               ),
               // The unvisited-roads overlay right above the tiles and
               // below the fog: undiscovered roads are background hints,
-              // and everything discovered paints over them.
-              if (unvisited.isNotEmpty) PolylineLayer(polylines: unvisited),
+              // and everything discovered paints over them. Batched
+              // into two Path draw calls by a custom painter (see
+              // unvisited_glow_layer.dart) - a per-stretch PolylineLayer
+              // rebuilt tens of thousands of objects per frame here.
+              if (widget.model.viewportOverlay.isNotEmpty)
+                UnvisitedGlowLayer(ways: widget.model.viewportOverlay),
               // The fog-of-war overlay, absent while a replay runs (and
               // back on close): circles by default, or one of the line
               // styles when Settings picks one — same replay gate either
