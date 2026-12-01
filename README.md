@@ -137,7 +137,7 @@ Build an APK:
 flutter build apk --debug     # build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-Build a macOS DMG: the **macOS DMG (manual)** workflow (Actions tab → Run workflow — it has no automatic trigger) builds a release `.app` on a macOS runner, packs it into `unvisited-macos-<version>.dmg`, and attaches it to the run as an artifact. It is ad-hoc signed (not notarized), so Gatekeeper warns on other Macs.
+Build a macOS DMG: the **macOS DMG (manual)** workflow (Actions tab → Run workflow — it has no automatic trigger) builds a release `.app` on a macOS runner, packs it into `unvisited-macos-<version>.dmg`, and attaches it to the run as an artifact. It is ad-hoc signed (not notarized), so Gatekeeper warns on other Macs: right-click the app, choose **Open**, then confirm. v0.1.0 ships the same way by decision — the tagged releases' notes carry the same note.
 
 Cutting a versioned release: the rolling channel keeps moving on every push; a versioned release is cut by pushing a `v<x.y.z>` tag on `slop`, with `pubspec.yaml`'s `version:` already carrying the version and its date-based build number (e.g. `0.1.0+20261201` — the date keeps Android's `versionCode` above the rolling channel's run numbers). The tag triggers the **Tagged release** workflow, which publishes a GitHub release with all four assets: the signed APK, the Linux AppImage, the portable Windows zip and the macOS DMG. A tag containing a dash (e.g. `v0.1.0-rc1`) publishes as a prerelease.
 

@@ -22,12 +22,6 @@
 
 ## v0.1.0 release
 
-- `v0.1.0-dmg-stance` — the DMG workflow builds ad-hoc signed,
-  non-notarized DMGs, so Gatekeeper warns on other Macs (proper signing
-  is parked as `macos-dmg-signing` above): decide the v0.1.0 stance —
-  accept ad-hoc for 0.1.0 and document the workaround (right-click →
-  Open) in the release notes, or reopen `macos-dmg-signing` before
-  tagging.
 - `v0.1.0-manual-verification` — CI greens `flutter analyze` and
   `flutter test` on slop HEAD, but SPEC.md's acceptance criteria also
   require the per-platform manual verification checklists (Android
