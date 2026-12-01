@@ -37,12 +37,14 @@ class RoadWay {
 ///
 /// Opening parses only the bucket directory; bucket payloads are parsed on
 /// demand and held in a small LRU, so a region-sized file costs memory
-/// proportional to the area being visited, not to the file. Pure Dart, no
-/// Flutter — a future Rust core replaces this class behind the same
-/// interface.
+/// proportional to the area being visited, not to the file. Both current
+/// format versions open: v3 bucket blobs are zlib streams (inflated one
+/// bucket at a time), v2 blobs plain JSON — side-loaded files from before
+/// the compression switch keep working. Pure Dart, no Flutter — a future
+/// Rust core replaces this class behind the same interface.
 class RoadStore {
-  RoadStore._(this._bytes, this._file, this._blobBase, int directoryLength,
-      Map<String, List<int>> directory)
+  RoadStore._(this._bytes, this._file, this._blobBase, this._version,
+      int directoryLength, Map<String, List<int>> directory)
       : _directory = directory,
         _directoryLength = directoryLength;
 
@@ -56,13 +58,18 @@ class RoadStore {
   /// Offset of the first bucket blob (end of the header).
   final int _blobBase;
 
+  /// Container format version from the header byte (v3 inflates bucket
+  /// payloads; the v2 predecessor reads them as plain JSON).
+  final int _version;
+
   /// Bucket key → (offset relative to [_blobBase], length).
   final Map<String, List<int>> _directory;
 
   /// Byte size of the JSON directory blob (the open-time parse cost).
   final int _directoryLength;
 
-  /// Byte size of bucket [key]'s payload per the directory (0 if absent).
+  /// Byte size of bucket [key]'s payload per the directory — the compressed
+  /// size in a v3 file (0 if absent).
   int bucketPayloadBytes(String key) => _directory[key]?[1] ?? 0;
 
   /// Byte size of the JSON directory blob.
@@ -140,7 +147,13 @@ class RoadStore {
     }
     final dynamic decoded;
     try {
-      decoded = jsonDecode(utf8.decode(slice));
+      // v3 blobs are zlib streams, v2 blobs plain JSON; a corrupt stream and
+      // a corrupt JSON both surface as FormatException, which the message
+      // below folds into the store's own exception type.
+      final plain = _version == roadFormatVersionPlainJson
+          ? slice
+          : zlib.decode(slice);
+      decoded = jsonDecode(utf8.decode(plain));
     } on FormatException catch (e) {
       throw RoadFormatException('corrupt bucket $key: $e');
     }
@@ -180,12 +193,15 @@ class RoadStore {
           (prefix[roadMagic.length + 3] << 16) |
           (prefix[roadMagic.length + 4] << 24);
       final directoryBytes = file.readSync(directoryLength);
+      final header =
+          _parseHeader(prefix, directoryBytes, directoryLength);
       return RoadStore._(
           null,
           file,
           roadMagic.length + 5 + directoryLength,
+          header.version,
           directoryLength,
-          _parseHeader(prefix, directoryBytes, directoryLength));
+          header.directory);
     } on RoadFormatException {
       file.closeSync();
       rethrow;
@@ -209,18 +225,21 @@ class RoadStore {
     if (directoryLength < 0 || blobBase > bytes.length) {
       throw RoadFormatException('truncated file (directory cut off)');
     }
-    final directory = _parseHeader(
+    final header = _parseHeader(
         bytes.sublist(0, lengthAt + 4),
         bytes.sublist(lengthAt + 4, blobBase),
         directoryLength,
         fileLength: bytes.length,
         blobBase: blobBase);
-    return RoadStore._(bytes, null, blobBase, directoryLength, directory);
+    return RoadStore._(bytes, null, blobBase, header.version, directoryLength,
+        header.directory);
   }
 
   /// Validates the magic/version and parses the directory JSON. [prefix] is
   /// at least magic+5 bytes; [directoryBytes] is the directory payload.
-  static Map<String, List<int>> _parseHeader(
+  /// Returns the header's version together with the directory, so bucket
+  /// payloads decode per version (v3 inflates, v2 does not).
+  static ({int version, Map<String, List<int>> directory}) _parseHeader(
       List<int> prefix, List<int> directoryBytes, int directoryLength,
       {int? fileLength, int? blobBase}) {
     for (var i = 0; i < roadMagic.length; i++) {
@@ -229,9 +248,10 @@ class RoadStore {
       }
     }
     final version = prefix[roadMagic.length];
-    if (version != roadFormatVersion) {
+    if (version != roadFormatVersion &&
+        version != roadFormatVersionPlainJson) {
       throw RoadFormatException('unsupported road format version $version '
-          '(expected $roadFormatVersion)');
+          '(expected $roadFormatVersion or $roadFormatVersionPlainJson)');
     }
     if (directoryBytes.length != directoryLength) {
       throw RoadFormatException('truncated file (directory cut off)');
@@ -261,7 +281,7 @@ class RoadStore {
       }
       directory[entry.key as String] = [offset, length];
     }
-    return directory;
+    return (version: version, directory: directory);
   }
 
   /// Releases the file handle (no-op for an in-memory store).

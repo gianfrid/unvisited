@@ -12,9 +12,10 @@
 // What it measures, in the order a real session costs it:
 //  1. open — the directory JSON parse (the only whole-file cost at launch);
 //  2. scan — a cold parse of *every* bucket payload at region scale
-//     (per-bucket ms, average and max, total bytes and ways): the worst
-//     case the lazy-loading promise could approach, and the per-bucket
-//     costs a mid-range device must hide;
+//     (per-bucket ms, average and max, total on-disk bytes and ways): the
+//     worst case the lazy-loading promise could approach, and the
+//     per-bucket costs a mid-range device must hide (for a v3 file each
+//     bucket also inflates from zlib first);
 //  3. match — a serpentine walk inside the densest bucket, first cold
 //     (bucket parse + segment index build + match) then warm.
 //
@@ -44,7 +45,7 @@ String benchReport(Map<String, Object> r) {
     'road file: ${_mb(r['fileBytes'] as int)} MB, '
         'directory ${((r['directoryBytes'] as int) / 1024).toStringAsFixed(0)} kB',
     '${r['buckets']} buckets, ${r['ways']} ways, '
-        '${_mb(r['payloadBytes'] as int)} MB payload JSON',
+        '${_mb(r['payloadBytes'] as int)} MB payload on disk',
     'open (parse + index): $open ms',
     'payload scan: ${(r['scanMs'] as double).toStringAsFixed(0)} ms '
         '(bucket avg ${(r['avgBucketMs'] as double).toStringAsFixed(1)} ms, '

@@ -24,9 +24,10 @@
 //            "points": [[52.52, 13.405], [52.52, 13.41]]}]}
 // ```
 //
-// Output format: see lib/road/road_format.dart (version 2 — a JSON bucket
-// directory followed by one payload blob per z12 bucket, so the app opens a
-// region file in milliseconds and parses only the buckets a track touches).
+// Output format: see lib/road/road_format.dart (version 3 — a JSON bucket
+// directory followed by one zlib-compressed payload blob per z12 bucket, so
+// the app opens a region file in milliseconds and parses only the buckets a
+// track touches).
 
 import 'dart:convert';
 import 'dart:io';
@@ -108,9 +109,17 @@ void buildRoadFile(List<Map> ways, String outPath) {
   }
   final bytes = encodeRoadFile(buckets);
   File(outPath).writeAsBytesSync(bytes, flush: true);
+  // The payloads' plain-JSON size — what the pre-compression v2 writer
+  // stored — so the summary shows what the zlib layer saves.
+  var rawPayloadBytes = 0;
+  for (final key in buckets.keys) {
+    rawPayloadBytes += utf8.encode(jsonEncode({'ways': buckets[key]})).length;
+  }
   print(
     '$outPath written: ${ways.length - skipped} ways, '
-    '${buckets.length} buckets, ${bytes.length} bytes',
+    '${buckets.length} buckets, ${bytes.length} bytes '
+    '(payloads $rawPayloadBytes bytes uncompressed, '
+    '${(rawPayloadBytes / math.max(1, bytes.length)).toStringAsFixed(2)}x)',
   );
 }
 

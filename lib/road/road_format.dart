@@ -7,40 +7,64 @@
 /// unit-testable, and a future Rust core can reimplement it from this
 /// comment alone.
 ///
-/// LAYOUT (version 2)
+/// LAYOUT (version 3)
 /// ```
 /// "UNVROADS"           8 bytes, magic
-/// uint8                format version (2)
+/// uint8                format version (3)
 /// uint32 LE            directory length N
 /// N bytes              directory JSON: {"<x>_<y>": [offset, length], ...}
-/// payload blobs        one JSON object per bucket, at its directory offset
+/// payload blobs        one zlib-compressed JSON object per bucket, at its
+///                      directory offset (directory lengths address the
+///                      compressed bytes)
 /// ```
 ///
-/// A bucket payload is `{"ways": [{"id", "class", "name", "pts"}, ...]}`,
-/// where `pts` is the way's geometry as a polyline5 string (Google/Mapbox
-/// algorithm at 5 decimal digits, ~1.1 m at the equator — finer than
-/// consumer GPS and than the fog-cell grid; see
+/// A bucket payload inflates to `{"ways": [{"id", "class", "name", "pts"},
+/// ...]}`, where `pts` is the way's geometry as a polyline5 string
+/// (Google/Mapbox algorithm at 5 decimal digits, ~1.1 m at the equator —
+/// finer than consumer GPS and than the fog-cell grid; see
 /// https://developers.google.com/maps/documentation/utilities/
-/// polylinealgorithm).
+/// polylinealgorithm). Compression is per bucket, never whole-file: the
+/// deflate savings on the JSON payloads (~2.7× on a region extract; the
+/// uncompressed v2 format spent over a third of its bytes on JSON syntax)
+/// ride on top of the bucket-level lazy loading below.
+///
+/// Version 2 wrote the same payloads as plain JSON; readers accept both
+/// (see `RoadStore`), writers emit 3 only — side-loaded v2 files keep
+/// working.
 ///
 /// The directory is the only thing read at open: a region-sized file (hundreds
 /// of MB, millions of ways) opens in milliseconds and only the buckets a track
-/// actually touches are ever parsed — the "bucket-loaded, bounded memory"
-/// promise. A way spanning several buckets is duplicated into each (OSM ways
-/// are short relative to a z12 tile, so the overhead is small).
+/// actually touches are ever inflated and parsed — the "bucket-loaded,
+/// bounded memory" promise. A way spanning several buckets is duplicated into
+/// each (OSM ways are short relative to a z12 tile, so the overhead is
+/// small).
 ///
 /// Way ids are OSM way ids, stable across edits, so unlock state recorded
 /// against them survives a re-extract.
 library;
 
 import 'dart:convert';
+import 'dart:io' show ZLibCodec, ZLibOption;
 import 'dart:math' as math;
+
+/// Bucket payloads compress at max level: the writer is a one-shot build
+/// CLI, so the extra encode time buys the smallest file (~2.7× at region
+/// scale). Readers inflate with the plain `zlib` codec — the level lives
+/// nowhere in the format because any level decodes any stream.
+final ZLibCodec _bucketCodec = ZLibCodec(level: ZLibOption.maxLevel);
 
 /// Magic bytes every road file starts with.
 final List<int> roadMagic = utf8.encode('UNVROADS');
 
-/// Format version; readers reject files whose version byte differs.
-const int roadFormatVersion = 2;
+/// Format version; readers reject files whose version byte is neither this
+/// nor the predecessor below, and writers always emit this one.
+const int roadFormatVersion = 3;
+
+/// The predecessor format version (v2): identical header and directory,
+/// but bucket blobs are plain JSON instead of zlib streams. Readers accept
+/// it so already-side-loaded v2 files keep working; writers emit
+/// [roadFormatVersion] only.
+const int roadFormatVersionPlainJson = 2;
 
 class RoadFormatException implements Exception {
   RoadFormatException(this.message);
@@ -135,7 +159,8 @@ String roadBucketKeyOffset(double lat, double lon, int dx, int dy) {
   return '${x}_$y';
 }
 
-/// Serializes the container: a directory plus one payload blob per bucket.
+/// Serializes the container: a directory plus one zlib-compressed payload
+/// blob per bucket (see the LAYOUT comment above).
 ///
 /// [buckets] maps bucket key → the ways whose geometry belongs in it (a way
 /// spanning buckets appears in each). Blobs are written in key order, so
@@ -146,9 +171,10 @@ List<int> encodeRoadFile(Map<String, List<Map<String, dynamic>>> buckets) {
   final blobs = <List<int>>[];
   var offset = 0;
   for (final key in keys) {
-    final payload = utf8.encode(jsonEncode({'ways': buckets[key]}));
+    final payload =
+        _bucketCodec.encode(utf8.encode(jsonEncode({'ways': buckets[key]})));
     // Offsets are relative to the first blob (the reader adds the header
-    // length it just parsed).
+    // length it just parsed); the length is the compressed size on disk.
     directory[key] = [offset, payload.length];
     blobs.add(payload);
     offset += payload.length;

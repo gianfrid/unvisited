@@ -139,6 +139,74 @@ void main() {
           const LatLng(52.5200, 13.4100));
     });
 
+    test('encodeRoadFile emits a v3 file the store reads back', () {
+      // Enough geometry that compression visibly wins on the blob.
+      final points = [
+        for (var i = 0; i < 200; i++) (52.5200 + i * 1e-4, 13.4050 + i * 1e-4),
+      ];
+      final key = roadBucketKeyFor(52.5200, 13.4050);
+      final buckets = {
+        key: [
+          {
+            'id': '1001',
+            'class': 'residential',
+            'name': 'Main Street',
+            'pts': encodePolyline5(points),
+          },
+        ],
+      };
+      final bytes = encodeRoadFile(buckets);
+      expect(bytes[8], roadFormatVersion);
+      // The directory addresses a zlib stream smaller than the plain JSON
+      // a v2 file would store for the same bucket.
+      final dlen = bytes[9] |
+          (bytes[10] << 8) |
+          (bytes[11] << 16) |
+          (bytes[12] << 24);
+      final directory =
+          jsonDecode(utf8.decode(bytes.sublist(13, 13 + dlen))) as Map;
+      final entry = directory[key] as List;
+      final blob =
+          bytes.sublist(13 + dlen + entry[0] as int, 13 + dlen + (entry[1] as int));
+      expect(blob.first, 0x78, reason: 'zlib CMF byte: 32 KiB window, deflate');
+      final plain = utf8.encode(jsonEncode({'ways': buckets[key]}));
+      expect(blob.length, lessThan(plain.length));
+      // The store inflates it back to identical ways.
+      final store = RoadStore.parse(bytes);
+      final way = store.bucketByKey(key).single;
+      expect(way.id, '1001');
+      expect(way.name, 'Main Street');
+      expect(way.highwayClass, 'residential');
+      expect(way.points.length, 200);
+      expect(way.points.first, const LatLng(52.5200, 13.4050));
+      expect(way.points.last,
+          const LatLng(52.5200 + 199 * 1e-4, 13.4050 + 199 * 1e-4));
+      expect(store.bucketPayloadBytes(key), blob.length);
+    });
+
+    test('a v2 file (plain-JSON payloads) still opens', () {
+      final blob = utf8.encode(
+          '{"ways":[{"id":"1001","class":"residential","name":"Main Street",'
+          '"pts":"_yp_IgdypA?g^"}]}');
+      final directory =
+          utf8.encode('{"${roadBucketKeyFor(52.5200, 13.4050)}": [0, ${blob.length}]}');
+      final bytes = [..._header(roadFormatVersionPlainJson, directory), ...blob];
+      final store = RoadStore.parse(bytes);
+      final way = store.bucketAt(52.5200, 13.4070).single;
+      expect(way.id, '1001');
+      expect(way.points.last, const LatLng(52.5200, 13.4100));
+    });
+
+    test('the committed fixture is v2 and still opens', () {
+      final bytes = fixture('test_roads.unvisited-roads');
+      expect(bytes[8], roadFormatVersionPlainJson,
+          reason: 'the fixture pins the pre-compression format, so the '
+              'reader\'s v2 path stays covered');
+      final store = RoadStore.parse(bytes);
+      expect(store.bucketAt(52.5200, 13.4070).map((w) => w.id),
+          containsAll(['1001', '1002', '1003']));
+    });
+
     test('rejects a wrong magic', () {
       final bytes = <int>[...utf8.encode('NOTAROADS'), 2, 0, 0, 0, 0];
       expect(() => RoadStore.parse(bytes),
@@ -187,6 +255,17 @@ void main() {
           throwsA(isA<RoadFormatException>()));
     });
 
+    test('rejects a corrupt v3 bucket payload', () {
+      // A valid v3 directory whose bucket blob is not a zlib stream: the
+      // inflate failure must surface as the store's own exception type.
+      final blob = utf8.encode('{not zlib');
+      final directory = utf8.encode('{"0_0": [0, ${blob.length}]}');
+      final bytes = [..._header(roadFormatVersion, directory), ...blob];
+      final store = RoadStore.parse(bytes);
+      expect(() => store.bucketByKey('0_0'),
+          throwsA(isA<RoadFormatException>()));
+    });
+
     test('a bucket holding a way without geometry is rejected', () {
       final blob = utf8.encode('{"ways":[{"id":"1"}]}');
       final directory = utf8.encode('{"0_0": [0, ${blob.length}]}');
@@ -220,3 +299,15 @@ List<int> _roadFile(String directoryJson) {
     ...directory,
   ];
 }
+
+/// Header bytes (magic, [version], directory) for a hand-built road file
+/// whose bucket blobs the caller appends.
+List<int> _header(int version, List<int> directory) => <int>[
+      ...roadMagic,
+      version,
+      directory.length & 0xFF,
+      (directory.length >> 8) & 0xFF,
+      (directory.length >> 16) & 0xFF,
+      (directory.length >> 24) & 0xFF,
+      ...directory,
+    ];
