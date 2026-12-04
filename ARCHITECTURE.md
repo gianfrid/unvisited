@@ -12,6 +12,65 @@ Flutter frontend (Android first, with desktop Linux, macOS and Windows targets f
 
 On desktop the app runs identically (`flutter run -d linux`, `-d macos` or `-d windows`); only the platform glue differs (see [Platform differences](#platform-differences-android-vs-desktop)).
 
+## Repo layout
+
+The source tree, with each entry's one-line role (the sections below are the
+detail behind it):
+
+```
+lib/
+├── main.dart                # entry point
+├── host_channel.dart        # Android host channels (storage root, SAF, share intents)
+├── tile_source.dart         # OSM tile provider
+├── geo.dart                 # shared geodesy (haversine distance, bearing)
+├── build_version.dart       # the git-derived About build time
+├── debug_log.dart           # opt-in debug log file (Settings switch)
+├── aggregate/               # union-find clustering of visible tracks into aggregates
+├── import/                  # one unified import pipeline
+│   ├── track_parser.dart    #   TrackParser interface + content sniffing helpers
+│   ├── track_importer.dart  #   orchestrates detection and parsing
+│   ├── gpx_parser.dart / tcx_parser.dart   # XML-based formats
+│   ├── fit_parser.dart      #   pure-Dart FIT decoder
+│   └── kmz_parser.dart      #   ZIP container → KML coordinate path
+├── recording/               # active-recording engine (Android/Linux/macOS), pure Dart
+│   ├── position_source.dart #   the platform seam the sources plug into
+│   ├── android_position_source.dart   # geolocator foreground-service source (Android)
+│   ├── geolocator_position_source.dart # geolocator source (macOS & co., CoreLocation)
+│   ├── geoclue_position_source.dart   # GeoClue2 over D-Bus (desktop Linux)
+│   ├── simulated_position_source.dart # debug source for desktop (Settings switch)
+│   ├── recording_session.dart  # state machine, filters, distance/speed stats
+│   └── staging_gpx.dart     # incremental GPX writer + crash salvage
+├── road/                    # offline road matching (side-loaded region files)
+│   ├── road_format.dart     #   the .unvisited-roads container, polyline5 encoding
+│   ├── road_store.dart      #   lazy z12-bucket reader with an LRU
+│   └── road_matcher.dart    #   geometric matching against unlock centers
+├── l10n/app_strings.dart    # every user-visible string, English + Italian
+├── models/track.dart        # TrackData model
+├── photos/                  # camera capture seam + photo export paths
+│   ├── photo_source.dart    #   PhotoSource port (sealed capture outcome)
+│   ├── image_picker_source.dart  # system camera app via image_picker (Android)
+│   └── photo_export.dart    #   gallery (MediaStore) + share via host channel
+├── playback/                # track replay engine (pure Dart)
+│   └── track_playback.dart  #   timeline cursor: speeds, interpolation, finish
+├── storage/track_store.dart # app-private track files + index.json catalog
+                              # (tracks and geotagged photos)
+└── ui/                      # app_model + its import_coordinator / recording_
+                              # controller / playback_controller concerns,
+                              # the shared follow_camera, map_page and the
+                              # modules it composes (map_actions, map_controls,
+                              # photo_preview, format, stats_panel, settings_sheet,
+                              # track_list, recording_dashboard,
+                              # playback_dashboard, fog_of_war, track_colors)
+test/                        # unit tests, fixtures in test/fixtures/
+assets/icon/icon.svg         # the app icon (source of truth)
+tool/make_fixtures.dart      # regenerates binary FIT/KMZ/PBF test fixtures
+tool/make_icons.dart         # regenerates every platform icon from the SVG
+tool/build_roads.dart        # builds .unvisited-roads road files (PBF or JSON ways in)
+tool/pbf_reader.dart         # hand-written OSM PBF reader for the build CLI
+tool/bench_roads.dart        # benchmarks the road parse/match pipeline
+tool/road_bench.dart         # the bench library the CLI runs (one region file)
+```
+
 ## Components
 
 ### Import pipeline (`lib/import/`)

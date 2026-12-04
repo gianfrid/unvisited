@@ -33,6 +33,45 @@ Use `flutter`, not bare `dart`, for project commands (the `dart tool/*.dart` scr
 - Desktop macOS location comes from CoreLocation via geolocator (`GeolocatorPositionSource`; the system dialog is gated by `NSLocationUsageDescription` in `macos/Runner/Info.plist`). The runner ships with the app sandbox off in both entitlements — the app is not Mac-App-Store distributed and needs unrestricted file/network access — and storage lives under `~/Library/Application Support/unvisited` with the tile cache in `~/Library/Caches/unvisited`.
 - Desktop Windows location comes from the Windows Location API via geolocator_windows (same `GeolocatorPositionSource` seam, plain `LocationSettings`; the gate is the Windows location privacy setting). Storage lives under `%APPDATA%\unvisited` with the tile cache in `%LOCALAPPDATA%\unvisited` (HOME/XDG_* do not exist there). The `windows/` runner is already customized (binary/window name `unvisited`, SVG icon); the default unpackaged build needs no manifest location capability — MSIX packaging would and stays out of scope.
 
+## Builds and releases
+
+Building blocks and the build-time metadata:
+
+- **APK**: a debug sideload is `flutter build apk --debug` (command and output
+  path in README's Android quick start); `tool/build_release_apk.sh` is the
+  release script (see Workflow: it never runs automatically).
+- **Build time**: the time shown in Settings → About is the latest git commit's
+  time. Desktop dev runs read it from the checkout at runtime, and APK builds
+  bake it automatically via gradle (`flutter build apk` needs no extra flags).
+  A `BUILD_TIME` dart-define overrides both.
+- **macOS DMG**: the **macOS DMG (manual)** workflow (Actions tab → Run
+  workflow — it has no automatic trigger) builds a release `.app` on a macOS
+  runner, packs it into `unvisited-macos-<version>.dmg`, and attaches it to the
+  run as an artifact. It is ad-hoc signed (not notarized), so Gatekeeper warns
+  on other Macs: right-click the app, choose **Open**, then confirm. v0.1.0
+  ships the same way by decision — the tagged releases' notes carry the same
+  note.
+- **Tagged release**: the rolling channel keeps moving on every push; a
+  versioned release is cut by pushing a `v<x.y.z>` tag on `slop`, with
+  `pubspec.yaml`'s `version:` already carrying the version and its date-based
+  build number (e.g. `0.1.0+20261201` — the date keeps Android's `versionCode`
+  above the rolling channel's run numbers). The tag triggers the **Tagged
+  release** workflow, which publishes a GitHub release with all four assets:
+  the signed APK, the Linux AppImage, the portable Windows zip and the macOS
+  DMG. A tag containing a dash (e.g. `v0.1.0-rc1`) publishes as a prerelease.
+
+Two optional tools regenerate committed files. Neither is needed to build or run
+the app — only when the source they derive from changes:
+
+| Tool | Needed when | Requires |
+|---|---|---|
+| `dart tool/make_icons.dart` | `assets/icon/icon.svg` changes | An SVG renderer: `cargo install resvg`, `npx --yes @resvg/resvg-js-cli`, or `inkscape` — any CLI renderer works via `--renderer` with `{size}`/`{in}`/`{out}` placeholders (see the tool's header comment) |
+| `dart tool/make_fixtures.dart` | test fixtures change | Nothing beyond the project's own dependencies |
+
+The icon tool deliberately does not pull a rasterizer into the app's
+dependencies, so it shells out to one instead; without it on `PATH` it fails with
+the install commands to run.
+
 ## Workflow
 
 Load the `todo-plan-workflow` skill (installed at `~/.vibe/skills/todo-plan-workflow/`) before any non-trivial change — it defines the backlog, plan files, the confirmation gate before write actions, the trivial fast-lane, immutable plan records, and commit rules. In this repo the backlog is `TODO.md` and plans live at `docs/plans/<date>-<slug>.md`. `tool/build_release_apk.sh` runs only when explicitly asked, never automatically after commits; it runs detached in the background and must never block the prompt.

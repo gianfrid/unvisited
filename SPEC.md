@@ -77,7 +77,7 @@ The live tile-server checks (`test/tile_server_test.dart`) hit the real OSM/Cycl
 
 Desktop Linux (no phone needed):
 
-1. Run the app on desktop Linux (see [README.md](README.md)'s quick test).
+1. Run the app on desktop Linux (see [README.md](README.md)'s quick start).
 2. Import GPX/FIT/KMZ/KML/TCX files via the Import button; verify they render on the map.
 3. Import a folder (e.g. one containing `GARMIN/Activity/`) via Import → A folder; verify recursive import of all supported files.
 4. Re-import the same file; verify no duplicate track appears (dedup by content hash).
@@ -101,7 +101,7 @@ Windows (needs Visual Studio with the C++ workload):
 
 Android:
 
-1. Run the app on Android (see [README.md](README.md)'s Run on Android; installing the debug APK works too).
+1. Run the app on Android (see [README.md](README.md)'s Android quick start; installing the debug APK works too).
 2. Fresh install first: before importing anything, verify the OSM map tiles render on the start view (no grey map).
 3. Share a KMZ/GPX from OpenTracks via the share sheet; verify it imports.
 4. Pick a folder via SAF (e.g. a watch mounted over USB-OTG); verify every supported file below it imports.
