@@ -146,11 +146,15 @@ class _TrackTile extends StatelessWidget {
 
   /// The info dialog: start date/time, format, point count, distance,
   /// duration, moving time, the average speed over the moving time and the
-  /// file's own peak speed —
-  /// values the catalog already carries, never recomputed from the file on
-  /// disk (that would re-read and re-parse just to draw a dialog). The close
-  /// label reuses the existing Cancel string.
+  /// file's own peak speed — values the catalog carries, read after
+  /// [AppModel.ensureTrackLoaded] has opened the track once (the catalog's
+  /// heal site): never re-parsed per tap, and a track the overlay never
+  /// opened still shows its rows, not blanks. The close label reuses the
+  /// existing Cancel string.
   void _showInfo(BuildContext context, AppStrings strings) {
+    // Load (and heal) before any row is read: a hidden or pre-backfill
+    // entry is complete only after this call.
+    model.ensureTrackLoaded(track);
     final duration = track.durationSeconds;
     final avg = _avgSpeed() == null
         ? '—'

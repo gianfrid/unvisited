@@ -1,4 +1,4 @@
-import 'dart:convert' show utf8;
+import 'dart:convert' show utf8, jsonDecode, jsonEncode;
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart'
@@ -169,6 +169,41 @@ void main() {
     }
     return dir;
   }
+
+  test('ensureTrackLoaded fills a legacy entry the overlay never opened',
+      () async {
+    model.store.importBytes(fixture('morning_walk.gpx'));
+    // Simulate an index from before the peak-speed field, and a track the
+    // overlay never loads (hidden): strip the field and hide the entry.
+    final f = File('${root.path}/index.json');
+    final entries =
+        (jsonDecode(f.readAsStringSync()) as Map<String, dynamic>)['tracks']
+            as List;
+    for (final m in entries) {
+      (m as Map)
+        ..remove('peakSpeedMps')
+        ..['visible'] = false;
+    }
+    f.writeAsStringSync(jsonEncode({'tracks': entries}));
+
+    final fresh = newModel();
+    await fresh.load();
+    final track = fresh.tracks.single;
+    expect(track.peakSpeedMps, isNull);
+
+    fresh.ensureTrackLoaded(track);
+    expect(track.peakSpeedMps, isNotNull);
+    // Healed is persisted: a restart keeps the value.
+    final reopened = TrackStore(root);
+    await reopened.load();
+    expect(reopened.tracks.single.peakSpeedMps, isNotNull);
+
+    // The parsed points are cached, so a second call does not re-parse:
+    // with the file gone, the value survives untouched.
+    File('${root.path}/tracks/${track.file}').deleteSync();
+    fresh.ensureTrackLoaded(track);
+    expect(track.peakSpeedMps, isNotNull);
+  });
 
   test('importFromDirectory exposes the new tracks for camera refit', () async {
     final summary = await model.importFromDirectory(stageDir().path);

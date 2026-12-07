@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:convert' show utf8;
+import 'dart:convert' show utf8, jsonDecode, jsonEncode;
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -3274,6 +3274,64 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsNothing);
     expect(model.tracks, isNotEmpty);
+  });
+
+  testWidgets('Info loads a legacy entry the map never opened', (tester) async {
+    final root = createRoot();
+    final cache = createCache();
+    final imported = await createModel(root);
+    imported.store.importBytes(fixture('morning_walk.gpx'));
+    // Legacy index + hidden: the overlay never opens the file, so the
+    // catalog keeps the blanks — the peak speed (and the tile's duration)
+    // are filled only when the dialog loads the track itself.
+    final f = File('${root.path}/index.json');
+    final entries =
+        (jsonDecode(f.readAsStringSync()) as Map<String, dynamic>)['tracks']
+            as List;
+    for (final m in entries) {
+      (m as Map)
+        ..remove('peakSpeedMps')
+        ..remove('durationSeconds')
+        ..['visible'] = false;
+    }
+    f.writeAsStringSync(jsonEncode({'tracks': entries}));
+
+    final model = await createModel(root);
+    expect(model.tracks.single.peakSpeedMps, isNull);
+    expect(model.tracks.single.durationSeconds, isNull);
+
+    await pumpMapPage(
+      tester,
+      model: model,
+      cache: cache,
+      locationSupported: false,
+    );
+    await tester.tap(find.byTooltip('Tracks')); // open the drawer
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Untouched: nothing has opened the file, so the tile's subtitle
+    // carries the unhealed catalog's em dash for the duration.
+    expect(find.textContaining('—'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Track actions'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Info'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The dialog loaded and healed the entry: the row reads a real value,
+    // not the em dash a catalog-only read would show.
+    expect(find.text('Max speed'), findsOneWidget);
+    final peak = model.tracks.single.peakSpeedMps!;
+    expect(
+      find.text('${(peak * 3.6).toStringAsFixed(1)} km/h'),
+      findsOneWidget,
+    );
+    // The dialog's rows and the tile behind it were healed: no em dash
+    // survives (the notify rebuilt the drawer's subtitle too).
+    expect(find.textContaining('—'), findsNothing);
   });
 
   testWidgets('the menu Export writes the stored bytes and toasts', (

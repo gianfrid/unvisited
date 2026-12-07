@@ -1267,6 +1267,25 @@ class AppModel extends ChangeNotifier {
     return _memberAssignments!;
   }
 
+  /// The track info dialog's read path: the rows render catalog metadata,
+  /// and a track the map overlay never opened still carries a legacy
+  /// entry's blanks (a null `peakSpeedMps`, an unhealed duration). Parsing
+  /// here parks the file once — through the same `loadPoints` heal the
+  /// overlay uses — and caches the points, so a second tap and a later map
+  /// draw are free; the notify covers the tile behind the dialog, whose
+  /// subtitle reads the same fields. An unreadable file leaves the rows as
+  /// they are (`—`), which is honest.
+  void ensureTrackLoaded(StoredTrack t) {
+    if (imports.cachedPoints(t) != null) return;
+    final data = store.loadPoints(t);
+    if (data == null) return;
+    imports.rememberPoints(
+      t,
+      [for (final p in data.points) LatLng(p.lat, p.lon)],
+    );
+    notifyListeners();
+  }
+
   /// A stored track's points, loading and caching the file on first use —
   /// works for hidden tracks too (ghost lanes in picking mode need them),
   /// unlike [visibleTracks].
