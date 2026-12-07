@@ -95,6 +95,50 @@ void main() {
     });
   });
 
+  group('TrackData.peakSpeedMps', () {
+    test('a constant-pace walk returns its step speed', () {
+      final t = trackOf(walk(2, 10, 0));
+      expect(t.peakSpeedMps, closeTo(2, 0.01));
+    });
+
+    test('the fastest step wins, not the last one', () {
+      // 20 s at ~5.56 m/s, then a 0.002 deg step in the same 20 s.
+      final t = trackOf([p(0, 0, 0), p(0, 0.001, 20), p(0, 0.003, 40)]);
+      expect(t.peakSpeedMps, closeTo(11.12, 0.01));
+    });
+
+    test('a gap over the segment-break threshold contributes nothing', () {
+      // The 31 s gap jumps ~1 km: unrecorded time, never a record.
+      final t = trackOf([p(0, 0, 0), p(0, 0.001, 20), p(0, 0.010, 51)]);
+      expect(t.peakSpeedMps, closeTo(5.56, 0.01));
+    });
+
+    test('a gap at exactly the threshold still counts', () {
+      // Same rule as movingSeconds: only *above* segmentBreakGap breaks.
+      final t = trackOf([p(0, 0, 0), p(0, 0.001, 30)]);
+      expect(t.peakSpeedMps, closeTo(3.71, 0.01));
+    });
+
+    test('zero and negative gaps are skipped, not read as infinite speed', () {
+      final t = trackOf([
+        p(0, 0, 0),
+        p(0, 0.001, 0), // duplicate timestamp
+        p(0, 0.002, 20),
+        p(0, 0.003, 10), // rewind
+      ]);
+      expect(t.peakSpeedMps, closeTo(5.56, 0.01));
+    });
+
+    test('no usable pair means null, never a fabricated 0', () {
+      expect(trackOf([p(0, 0, 0)]).peakSpeedMps, isNull);
+      expect(
+        trackOf([const TrackPoint(lat: 0, lon: 0)]).peakSpeedMps,
+        isNull,
+        reason: 'a point without a timestamp has no gap to judge',
+      );
+    });
+  });
+
   group('TrackStore movingSeconds', () {
     late TrackStore store;
     late Directory tmp;
@@ -134,6 +178,48 @@ void main() {
       track.movingSeconds = 123;
       store.loadPoints(track);
       expect(track.movingSeconds, 123);
+    });
+  });
+
+  group('TrackStore peakSpeedMps', () {
+    late TrackStore store;
+    late Directory tmp;
+
+    setUp(() async {
+      tmp = await Directory.systemTemp.createTemp('unvisited_peak');
+      store = TrackStore(tmp);
+      await store.load();
+    });
+
+    tearDown(() async {
+      tmp.deleteSync(recursive: true);
+    });
+
+    test('import stores the file-implied peak next to the timeline', () {
+      final bytes = gpxOf([...walk(2, 10, 0), ...walk(2, 10, 69)])
+          .codeUnits
+          .toList();
+      final r = store.importBytes(bytes, filename: 'ride.gpx');
+      expect(r.imported, isTrue);
+      expect(r.track!.peakSpeedMps, closeTo(2, 0.01),
+          reason: 'the 60 s break gap is no record');
+    });
+
+    test('loadPoints heals a missing peakSpeedMps, never overwrites a set '
+        'one', () {
+      final bytes = gpxOf(walk(2, 10, 0)).codeUnits.toList();
+      final r = store.importBytes(bytes, filename: 'ride.gpx');
+      final track = r.track!;
+
+      // Legacy index entry: field absent → healed on first open.
+      track.peakSpeedMps = null;
+      store.loadPoints(track);
+      expect(track.peakSpeedMps, closeTo(2, 0.01));
+
+      // A set value is the record of what was true at import: not overwritten.
+      track.peakSpeedMps = 123;
+      store.loadPoints(track);
+      expect(track.peakSpeedMps, 123);
     });
   });
 }

@@ -85,6 +85,38 @@ class TrackData {
     return any ? total : null;
   }
 
+  /// The fastest step the file itself implies, in m/s: the maximum
+  /// displacement speed between consecutive timestamped points, with the
+  /// same segment rule as [movingSeconds] — a gap above [segmentBreakGap]
+  /// spans unrecorded time and contributes nothing, as do missing
+  /// timestamps and non-positive gaps. Null when no usable pair exists
+  /// (no timestamps, or a single point) — never a fabricated 0.
+  ///
+  /// Deliberately *not* the recording engine's fused peak
+  /// (`RecordingSession.peakSpeed`): the format carries no reported speed
+  /// to the model (the staging GPX writes no `<speed>` and the parsers
+  /// drop it), and the staged points are distance-thinned at 12 m, so the
+  /// stored file is the one honest source. Imported files are never
+  /// outlier-filtered either (distance and moving time are not), so there
+  /// is no `maxSpeedMps`-style cap here: a source's own noise point shows
+  /// for what it is rather than being silently clipped.
+  double? get peakSpeedMps {
+    double? peak;
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i - 1];
+      final b = points[i];
+      if (a.time == null || b.time == null) continue;
+      final gap = b.time!.difference(a.time!);
+      if (gap.isNegative || gap > segmentBreakGap) continue;
+      final gapSeconds = gap.inMilliseconds / 1000;
+      if (gapSeconds <= 0) continue;
+      final step = haversineMeters(a.lat, a.lon, b.lat, b.lon);
+      final speed = step / gapSeconds;
+      if (peak == null || speed > peak) peak = speed;
+    }
+    return peak;
+  }
+
   /// Rough length in meters computed over consecutive points (haversine).
   double get distanceMeters {
     double total = 0;

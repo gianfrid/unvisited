@@ -319,6 +319,7 @@ abstract class AppStrings {
   String get infoDuration;
   String get infoMovingTime;
   String get infoAvgSpeed;
+  String get infoMaxSpeed;
 
   /// A track's start date/time, locale-formatted for the info dialog.
   String trackStart(DateTime start);
@@ -395,6 +396,8 @@ class EnglishStrings extends AppStrings {
   String get infoMovingTime => 'Moving time';
   @override
   String get infoAvgSpeed => 'Average speed';
+  @override
+  String get infoMaxSpeed => 'Max speed';
   @override
   String trackStart(DateTime start) =>
       '${start.year.toString().padLeft(4, '0')}-'
@@ -798,6 +801,8 @@ class ItalianStrings extends AppStrings {
   String get infoMovingTime => 'Tempo in movimento';
   @override
   String get infoAvgSpeed => 'Velocità media';
+  @override
+  String get infoMaxSpeed => 'Velocità max';
   @override
   String trackStart(DateTime start) =>
       '${start.day.toString().padLeft(2, '0')}/'

@@ -28,6 +28,7 @@ class StoredTrack {
     this.startTimeUtc,
     this.durationSeconds,
     this.movingSeconds,
+    this.peakSpeedMps,
     this.visible = true,
   });
 
@@ -55,6 +56,13 @@ class StoredTrack {
   /// [durationSeconds].
   double? movingSeconds;
 
+  /// The fastest step the stored file implies, in m/s (see
+  /// `TrackData.peakSpeedMps` for the rule and why it is file-implied
+  /// rather than the recording engine's fused peak). Null for tracks
+  /// without usable timestamps; healed by [loadPoints] like
+  /// [durationSeconds].
+  double? peakSpeedMps;
+
   bool visible;
 
   /// Road unlock state: OSM way id → the matched corridor sub-polylines
@@ -74,6 +82,7 @@ class StoredTrack {
     'startTimeUtc': startTimeUtc?.toIso8601String(),
     'durationSeconds': durationSeconds,
     'movingSeconds': movingSeconds,
+    'peakSpeedMps': peakSpeedMps,
     'visible': visible,
     // Written only when non-empty: indexes from before road matching
     // (and tracks imported without road data) stay unchanged.
@@ -105,6 +114,9 @@ class StoredTrack {
     movingSeconds: m['movingSeconds'] == null
         ? null
         : (m['movingSeconds'] as num).toDouble(),
+    peakSpeedMps: m['peakSpeedMps'] == null
+        ? null
+        : (m['peakSpeedMps'] as num).toDouble(),
     visible: m['visible'] as bool? ?? true,
   )..unlockedWays = _unlockedWaysFrom(m['unlockedWays']);
 
@@ -727,6 +739,7 @@ class TrackStore {
       startTimeUtc: data.startTime?.toUtc(),
       durationSeconds: data.durationSeconds,
       movingSeconds: data.movingSeconds,
+      peakSpeedMps: data.peakSpeedMps,
     );
     final target = File(_pathFor(stored));
     target.createSync(recursive: true);
@@ -909,6 +922,10 @@ class TrackStore {
     }
     if (track.movingSeconds == null && data.movingSeconds != null) {
       track.movingSeconds = data.movingSeconds;
+      healed = true;
+    }
+    if (track.peakSpeedMps == null && data.peakSpeedMps != null) {
+      track.peakSpeedMps = data.peakSpeedMps;
       healed = true;
     }
     if (healed) _saveIndex();

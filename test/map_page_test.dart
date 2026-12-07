@@ -3255,6 +3255,14 @@ void main() {
     expect(find.text('Distance'), findsOneWidget);
     expect(find.text('Duration'), findsOneWidget);
     expect(find.text('Average speed'), findsOneWidget);
+    expect(find.text('Max speed'), findsOneWidget);
+    // The peak is the catalog's file-implied value (the fixture has timed
+    // points, so the no-'—' check below pins it non-null).
+    final peak = model.tracks.first.peakSpeedMps!;
+    expect(
+      find.text('${(peak * 3.6).toStringAsFixed(1)} km/h'),
+      findsOneWidget,
+    );
     // The fixture carries a start time and duration, so no '—' anywhere.
     expect(find.text('—'), findsNothing);
 

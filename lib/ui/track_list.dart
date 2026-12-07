@@ -145,7 +145,8 @@ class _TrackTile extends StatelessWidget {
   }
 
   /// The info dialog: start date/time, format, point count, distance,
-  /// duration, moving time and the average speed over the moving time —
+  /// duration, moving time, the average speed over the moving time and the
+  /// file's own peak speed —
   /// values the catalog already carries, never recomputed from the file on
   /// disk (that would re-read and re-parse just to draw a dialog). The close
   /// label reuses the existing Cancel string.
@@ -188,6 +189,12 @@ class _TrackTile extends StatelessWidget {
                       Duration(seconds: track.movingSeconds!.round())),
             ),
             _infoRow(strings.infoAvgSpeed, avg),
+            _infoRow(
+              strings.infoMaxSpeed,
+              track.peakSpeedMps == null
+                  ? '—'
+                  : '${(track.peakSpeedMps! * 3.6).toStringAsFixed(1)} km/h',
+            ),
           ],
         ),
         actions: [
