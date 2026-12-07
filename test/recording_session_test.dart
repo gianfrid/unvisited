@@ -129,6 +129,8 @@ void main() {
       lat += 0.0002;
     }
     final distanceBefore = session.distanceMeters;
+    expect(session.peakSpeed, closeTo(22.2, 0.2),
+        reason: 'the ride\'s own step speed is the record so far');
     // The outlier: a 0.0036 deg jump (~40 m) in 1 s = ~40 m/s, far beyond
     // the window's median + 3·1.4826·MAD (~22.2 m/s).
     expect(session.processFix(fix(10, lat: lat + 0.0036)),
@@ -136,6 +138,8 @@ void main() {
     expect(session.pointCount, 10, reason: 'the outlier is not staged');
     expect(session.distanceMeters, distanceBefore,
         reason: 'the outlier adds no distance');
+    expect(session.peakSpeed, closeTo(22.2, 0.2),
+        reason: 'a rejected outlier is no record either');
     // The window is not polluted by the rejected speed: the next normal
     // fix is still accepted.
     expect(session.processFix(fix(11, lat: lat + 0.00003)),
@@ -193,6 +197,55 @@ void main() {
     expect(session.movingTime, Duration.zero);
     expect(session.distanceMeters, closeTo(5.5, 0.2),
         reason: 'distance itself stays the haversine sum');
+  });
+
+  test('the peak speed tracks the highest fused reading and holds it', () {
+    final session = newSession('Peak')..start(FakeSource());
+    expect(session.peakSpeed, isNull, reason: 'nothing measured yet');
+    session.processFix(fix(0, speed: 2));
+    expect(session.peakSpeed, isNull,
+        reason: 'a first fix bridges nothing, so it measures no speed');
+    session.processFix(fix(1, lat: 52.52005, speed: 6.5));
+    expect(session.peakSpeed, 6.5);
+    session.processFix(fix(2, lat: 52.5201, speed: 2.5));
+    expect(session.currentSpeed, 2.5);
+    expect(session.peakSpeed, 6.5, reason: 'the record only ever moves up');
+  });
+
+  test('the peak ignores the fix bridging a pause or a fix loss', () {
+    final session = newSession('Breaks')..start(FakeSource());
+    session.processFix(fix(0, speed: 2));
+    session.processFix(fix(1, lat: 52.52005, speed: 2));
+    expect(session.peakSpeed, 2);
+
+    // A pause: the fix after the resume bridges parked time, so its speed
+    // measures unrecorded time and is no record.
+    session.pause();
+    session.resume();
+    session.processFix(fix(30, lat: 52.5201, speed: 30));
+    expect(session.peakSpeed, 2,
+        reason: 'the resume bridge spans a pause');
+    // The next continuous fix is measured again.
+    session.processFix(fix(31, lat: 52.52015, speed: 3));
+    expect(session.peakSpeed, 3);
+
+    // A lost-fix gap (> segmentGap) breaks the segment the same way, with
+    // no explicit pause.
+    session.processFix(fix(70, lat: 52.5202, speed: 30));
+    expect(session.peakSpeed, 3, reason: 'the gap bridge spans unrecorded time');
+    session.processFix(fix(71, lat: 52.52025, speed: 4));
+    expect(session.peakSpeed, 4);
+  });
+
+  test('a fused speed beyond the engine cap never becomes a record', () {
+    final session = newSession('Sensor spike')..start(FakeSource());
+    session.processFix(fix(0));
+    session.processFix(fix(1, lat: 52.52005, speed: 2));
+    expect(session.peakSpeed, 2);
+    // 60 m/s (216 km/h) of *reported* speed over a sane displacement: the
+    // outlier filter judges implied speed, so only the cap holds here.
+    session.processFix(fix(2, lat: 52.5201, speed: 60));
+    expect(session.peakSpeed, 2);
   });
 
   test('a pause spans no timer: elapsed and moving time freeze and resume', () {

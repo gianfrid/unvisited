@@ -649,11 +649,15 @@ void main() {
     // The live speed is the primary readout — the big one in the top
     // bar's center, showing the fix's own 1 m/s — no longer a panel row
     // or a passenger in the chip row. The panel labels the averages,
-    // distance, both durations and the altitude the fix reported.
+    // the peak, distance, both durations and the altitude the fix
+    // reported.
     expect(find.text('Speed'), findsNothing);
     expect(find.text('3.6'), findsOneWidget);
     expect(find.text('Avg speed'), findsOneWidget);
     expect(find.text('40.0 km/h'), findsOneWidget);
+    // The peak is the max of the headline readings — the fix's own 1 m/s.
+    expect(find.text('Max speed'), findsOneWidget);
+    expect(find.text('3.6 km/h'), findsOneWidget);
     expect(find.text('Distance'), findsOneWidget);
     expect(
       find.text('22 m'),

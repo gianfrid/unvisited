@@ -38,6 +38,7 @@ Map<String, String> allStrings(AppStrings s) => {
   'pauseLabel': s.pauseLabel,
   'resumeLabel': s.resumeLabel,
   'statAvgSpeed': s.statAvgSpeed,
+  'statMaxSpeed': s.statMaxSpeed,
   'statDistance': s.statDistance,
   'statElapsed': s.statElapsed,
   'statMoving': s.statMoving,

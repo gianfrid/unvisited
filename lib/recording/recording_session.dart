@@ -54,8 +54,9 @@ enum FixDisposition {
 ///
 /// Statistics measure only what was recorded: distance is the haversine
 /// sum within segments (a pause or fix loss is a jump, not distance),
-/// and the elapsed timer accrues only gaps that stay inside a segment —
-/// a paused minute ticks nowhere.
+/// the elapsed timer accrues only gaps that stay inside a segment — a
+/// paused minute ticks nowhere — and the peak speed is the highest fused
+/// speed of such a stretch.
 class RecordingSession {
   RecordingSession({
     required this.stage,
@@ -159,6 +160,17 @@ class RecordingSession {
   /// over time otherwise; null while nothing is measured yet.
   double? get currentSpeed => _currentSpeed;
   double? _currentSpeed;
+
+  /// The session's highest fused speed, in m/s — the max of the same
+  /// value [currentSpeed] publishes, so the stats panel and the headline
+  /// can never disagree about the fastest reading. Null until one is
+  /// measured. Only continuous stretches count (the fix bridging a pause
+  /// or a fix-loss gap judges unrecorded time, like the timers do), and
+  /// a fused value beyond [maxSpeedMps] is a sensor spike, not a record:
+  /// the outlier filter sees implied displacement, so a wild reported
+  /// `speed` would otherwise slip through unreviewed.
+  double? get peakSpeed => _peakSpeed;
+  double? _peakSpeed;
 
   double? get currentEle => _currentEle;
   double? _currentEle;
@@ -378,6 +390,10 @@ class RecordingSession {
       if (!brokeSegment && !resumedAfterPause) {
         _elapsedMillis += gap.inMilliseconds;
         if (fused >= movingSpeed) _movingMillis += gap.inMilliseconds;
+        if (fused <= maxSpeedMps &&
+            (_peakSpeed == null || fused > _peakSpeed!)) {
+          _peakSpeed = fused;
+        }
       }
     }
     // Course over ground: a moving fix's device heading wins; otherwise

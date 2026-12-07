@@ -119,6 +119,7 @@ abstract class AppStrings {
   // Recording dashboard (labels of the stats panel; the values carry
   // their units code-side like the distances do).
   String get statAvgSpeed;
+  String get statMaxSpeed;
   String get statDistance;
   String get statElapsed;
   String get statMoving;
@@ -485,6 +486,8 @@ class EnglishStrings extends AppStrings {
   String get discardConfirmTitle => 'Discard this recording?';
   @override
   String get statAvgSpeed => 'Avg speed';
+  @override
+  String get statMaxSpeed => 'Max speed';
   @override
   String get statDistance => 'Distance';
   @override
@@ -888,6 +891,8 @@ class ItalianStrings extends AppStrings {
   String get discardConfirmTitle => 'Scartare questa registrazione?';
   @override
   String get statAvgSpeed => 'Media';
+  @override
+  String get statMaxSpeed => 'Velocità max';
   @override
   String get statDistance => 'Distanza';
   @override

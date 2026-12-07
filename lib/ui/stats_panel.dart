@@ -36,6 +36,7 @@ class StatsPanel extends StatelessWidget {
     final rows = <(String, String)>[
       // The live speed is the chip's headline readout, not a panel row.
       (strings.statAvgSpeed, kmh(avg)),
+      (strings.statMaxSpeed, kmh(session.peakSpeed)),
       (
         strings.statDistance,
         session.distanceMeters > 0
@@ -47,8 +48,8 @@ class StatsPanel extends StatelessWidget {
       if (session.currentEle != null)
         (strings.statAltitude, '${session.currentEle!.round()} m'),
     ];
-    // Two per row: five stats become three rows instead of five, keeping
-    // the card (and the bottom column the follow-camera must clear) short.
+    // Two per row: six stats fill three rows, keeping the card (and the
+    // bottom column the follow-camera must clear) short.
     final grid = <TableRow>[
       for (var i = 0; i < rows.length; i += 2)
         TableRow(
