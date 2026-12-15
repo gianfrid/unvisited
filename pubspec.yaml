@@ -22,7 +22,7 @@ dependencies:
   url_launcher: ^6.3.1
   image_picker: ^1.2.4
 
-  cupertino_ui: any
+  cupertino_ui: 1.1.8
   material_ui: any
   geoclue: ^0.1.1
   dbus: ^0.7.15
