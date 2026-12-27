@@ -1933,6 +1933,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                         _followArmed
                     ? InteractiveFlag.all & ~InteractiveFlag.flingAnimation
                     : InteractiveFlag.all,
+                // flutter_map 8.4 eased wheel zooming by default; keep the
+                // immediate snap the follow-camera hand logic expects.
+                scrollZoomOptions: const ScrollZoomOptions.snap(),
                 keyboardOptions: const KeyboardOptions(
                   enableArrowKeysPanning: true,
                   enableRFZooming: true, // Enable R/F keys for zoom
@@ -2059,16 +2062,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               // corridors; the follow-camera belongs to the playback
               // dashboard below.
               if (widget.model.playback != null) ..._playbackLayers(),
-              RichAttributionWidget(
-                // The default flutter_map logo badge is redundant next to
-                // the OSM attribution this app already shows.
-                showFlutterMapAttribution: false,
-                attributions: [
-                  TextSourceAttribution(
-                    tileAttribution(widget.model.tileLayer),
-                    onTap: () {},
-                  ),
-                ],
+              ExpandableAttributionLayer(
+                // Starts minimised like the old rich widget: the attribution
+                // expands when the info button is tapped, not on mount.
+                initialExpansionDuration: Duration.zero,
+                expandedBuilder: (context) => Text(
+                  tileAttribution(widget.model.tileLayer),
+                ),
               ),
             ],
           ),
