@@ -12,7 +12,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   latlong2: ^0.10.1
   file_picker: ^13.3.3
   xml: ^7.1.0
