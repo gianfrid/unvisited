@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:file_picker/file_picker.dart'
     show
+        DarwinOptions,
         FilePickerPlatform,
         FilePickerStatus,
         LinuxOptions,
@@ -51,10 +52,12 @@ class FakeSavePicker extends FilePickerPlatform {
   Future<Uri?> saveFile({
     required String fileName,
     required Uint8List bytes,
-    String mimeType = 'application/octet-stream',
+    required String mimeType,
     String? dialogTitle,
     String? initialDirectory,
+    List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
