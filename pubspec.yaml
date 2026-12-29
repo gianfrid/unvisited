@@ -15,7 +15,7 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   file_picker: ^13.6.3
-  xml: ^7.1.0
+  xml: ^7.4.0
   archive: ^4.6.0
   geolocator: ^14.2.0
   flutter_compass: ^0.8.1
